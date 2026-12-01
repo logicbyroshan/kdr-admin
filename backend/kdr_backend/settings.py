@@ -185,8 +185,8 @@ REST_FRAMEWORK = {
     },
 }
 
-# Strict CORS Allowlist & Session Cookie Security (No Wildcard Origins in Production)
-CORS_ALLOW_ALL_ORIGINS = DEBUG
+# Strict CORS Allowlist & Session Cookie Security (No Wildcard Origins)
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 if DEBUG:
     CORS_ALLOWED_ORIGIN_REGEXES = [
