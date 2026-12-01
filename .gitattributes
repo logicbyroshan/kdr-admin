@@ -1,0 +1,5 @@
+# Ensure Linux deployment scripts and workflows always keep LF line endings
+*.sh text eol=lf
+deploy/server/*.py text eol=lf
+deploy/server/sudoers-kdr-deploy text eol=lf
+.github/workflows/*.yml text eol=lf

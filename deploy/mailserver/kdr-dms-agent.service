@@ -1,0 +1,19 @@
+[Unit]
+Description=KDR Softwares Docker Mailserver 17.0.0 Restricted Local Management Daemon
+After=docker.service network.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/projects/apps/kdr/deploy/mailserver
+EnvironmentFile=/projects/apps/kdr/backend/.env
+ExecStart=/usr/bin/python3 /projects/apps/kdr/deploy/mailserver/kdr_dms_agent.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

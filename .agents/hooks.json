@@ -1,0 +1,42 @@
+{
+  "kdr-gravitas-enforcement": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python hooks/gravitas_hook.py session_start",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/gravitas_hook.py pre_tool",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/gravitas_hook.py post_tool",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python hooks/gravitas_hook.py stop",
+        "timeout": 10
+      }
+    ]
+  }
+}

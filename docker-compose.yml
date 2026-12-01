@@ -1,0 +1,70 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kdr-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-dev-compose-secret-change-in-production-min-50-chars}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,kdrsoftwares.in,www.kdrsoftwares.in,admin.kdrsoftwares.in,panel.kdrsoftwares.in}
+      PANEL_PUBLIC_URL: ${PANEL_PUBLIC_URL:-https://admin.kdrsoftwares.in}
+      DATABASE_URL: ${DATABASE_URL:-}
+    volumes:
+      - kdr_backend_media:/app/media
+      - kdr_backend_static:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  kdr-admin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+        VITE_PUBLIC_SITE_URL: ${VITE_PUBLIC_SITE_URL:-https://kdrsoftwares.in}
+        VITE_ADMIN_DOMAIN: ${VITE_ADMIN_DOMAIN:-admin.kdrsoftwares.in}
+    container_name: kdr-admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5189:80"
+    environment:
+      API_UPSTREAM: http://backend:8000
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  db:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    container_name: kdr-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kdr_db}
+      POSTGRES_USER: ${POSTGRES_USER:-kdr_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kdr_local_dev_pw}
+    volumes:
+      - kdr_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kdr_user} -d ${POSTGRES_DB:-kdr_db}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  kdr_backend_media:
+  kdr_backend_static:
+  kdr_postgres_data:

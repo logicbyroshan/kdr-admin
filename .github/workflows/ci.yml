@@ -1,0 +1,160 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Backend Checks & Tests (Python 3.10)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Verify Isolated CI Environment
+        run: |
+          test ! -f backend/.env
+
+      - name: Compile Python Bytecode
+        run: |
+          cd backend
+          python -m compileall -q apps kdr_backend
+
+      - name: Run Django System Checks (Dev & Production Settings)
+        run: |
+          cd backend
+          python manage.py check
+          DJANGO_DEBUG=False \
+          DJANGO_SECRET_KEY="ci-ephemeral-validation-secret-key-minimum-50-chars-123456" \
+          python manage.py check --deploy --fail-level ERROR
+
+      - name: Verify No Pending Migration Drift
+        run: |
+          cd backend
+          python manage.py makemigrations --check --dry-run
+
+      - name: Run Automated Backend Test Suite
+        run: |
+          cd backend
+          python manage.py test -v 2
+
+  admin-ci:
+    name: KDR Admin Lint, Build & Tests (Node 20)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install Admin Dependencies
+        run: npm ci
+
+      - name: Run Admin Lint
+        run: npm run lint
+
+      - name: Build Admin Panel
+        run: npm run build
+
+      - name: Run Admin Integrity Verification
+        run: npm run test
+
+      - name: Validate Admin Build Output
+        run: |
+          test -s dist/index.html
+          ls dist/assets/*.js >/dev/null
+
+  receiver-ci:
+    name: Deployment Receiver Security & Ubuntu 22.04 Root Verification
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+
+      - name: Run Receiver Security & Rollback Regression Suite
+        run: |
+          bash deploy/tests/test_receiver_security.sh
+
+      - name: Run Native Ubuntu 22.04 Root Verification (visudo, sudo, O_NOFOLLOW, GNU tar, systemd-analyze)
+        run: |
+          sudo bash deploy/tests/test_receiver_ubuntu_root.sh
+
+      - name: Verify Real Backend Packaging Passes Server Validator
+        run: |
+          set -euo pipefail
+          REL_ID="20261120-${GITHUB_SHA:0:12}"
+          STAGE="/tmp/kdr-ci-pkg-check"
+          OUT="${STAGE}/${REL_ID}"
+          FE_STUB="/tmp/kdr-ci-fe-stub"
+          mkdir -p "$OUT" "${FE_STUB}/assets" "${FE_STUB}/products/cardflow"
+          touch "${FE_STUB}/index.html" "${FE_STUB}/robots.txt" "${FE_STUB}/sitemap.xml" \
+                "${FE_STUB}/llms.txt" "${FE_STUB}/llms-full.txt" \
+                "${FE_STUB}/assets/app.js" "${FE_STUB}/products/cardflow/index.html"
+
+          tar --exclude='./venv' \
+              --exclude='./.venv' \
+              --exclude='.env' \
+              --exclude='.env.*' \
+              --exclude='*.sqlite3*' \
+              --exclude='*.db' \
+              --exclude='__pycache__' \
+              --exclude='*.pyc' \
+              --exclude='*.pyo' \
+              --exclude='./media' \
+              --exclude='./staticfiles' \
+              --exclude='.git' \
+              -czf "${OUT}/backend-${REL_ID}.tar.gz" -C backend .
+          tar -czf "${OUT}/frontend-${REL_ID}.tar.gz" -C "$FE_STUB" .
+          printf '{"release_id":"%s","commit_sha":"%s","branch":"main"}\n' "$REL_ID" "$GITHUB_SHA" > "${OUT}/release-${REL_ID}.json"
+          (cd "$OUT" && sha256sum "backend-${REL_ID}.tar.gz" "frontend-${REL_ID}.tar.gz" "release-${REL_ID}.json" > SHA256SUMS)
+
+          KDR_TEST_MODE=1 KDR_STAGING_ROOT="$STAGE" \
+            bash deploy/server/validate-release.sh "$REL_ID" "$GITHUB_SHA"
+          rm -rf "$STAGE" "$FE_STUB"
+
+  ci-gate:
+    name: CI Quality Gate
+    needs: [backend-ci, admin-ci, receiver-ci]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Confirm All CI Validations Passed
+        run: |
+          echo "Backend, KDR Admin, and Receiver Security CI checks passed cleanly for ${{ github.sha }}."

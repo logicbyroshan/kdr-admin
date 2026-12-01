@@ -1,0 +1,70 @@
+name: VPS SSH Connection Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-connection-test
+  cancel-in-progress: true
+
+jobs:
+  test-vps-connection:
+    name: Verify GitHub Actions -> VPS (kdr-deploy) Connectivity
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Shared SSH Verification Helper
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy/ci
+
+      - name: Run Read-Only SSH Identity, Pinned Host Key & Permission Verification
+        env:
+          KDR_DEPLOY_HOST: ${{ secrets.KDR_DEPLOY_HOST }}
+          KDR_DEPLOY_USER: ${{ secrets.KDR_DEPLOY_USER }}
+          KDR_DEPLOY_PORT: ${{ secrets.KDR_DEPLOY_PORT }}
+          KDR_DEPLOY_SSH_KEY: ${{ secrets.KDR_DEPLOY_SSH_KEY }}
+          KDR_DEPLOY_KNOWN_HOSTS: ${{ secrets.KDR_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          SSH_DIR="$(mktemp -d)"
+          cleanup() { rm -rf "$SSH_DIR"; }
+          trap cleanup EXIT
+
+          bash deploy/ci/setup-vps-ssh.sh "$SSH_DIR"
+          # shellcheck disable=SC1091
+          source "${SSH_DIR}/ssh_env.sh"
+
+          ssh \
+            -i "$SSH_KEY_FILE" \
+            -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=${SSH_KNOWN_HOSTS_FILE}" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            "${SSH_USER}@${SSH_HOST}" \
+            'bash -s' <<'REMOTE_EOF'
+            set -euo pipefail
+            echo "=== Host & Identity ==="
+            hostname -f || hostname
+            id
+            whoami
+            echo "=== Target Directories (Read-Only Check) ==="
+            ls -ld /projects/apps/kdr /projects/apps/kdr/backend /projects/apps/kdr/frontend
+            readlink -f /projects/apps/kdr/backend/current 2>/dev/null || echo "backend/current: unset"
+            readlink -f /projects/apps/kdr/frontend/dist 2>/dev/null || echo "frontend/dist: unset"
+            echo "=== Receiver Scripts ==="
+            ls -la /usr/local/sbin/kdr-* 2>/dev/null || echo "Receiver scripts not installed yet"
+            echo "=== Allowed Sudo Commands ==="
+            sudo -n -l 2>&1 || true
+            if sudo -n id >/dev/null 2>&1; then
+              echo "[SECURITY ERROR] Unrestricted sudo detected for kdr-deploy!" >&2
+              exit 1
+            fi
+            echo "[OK] Arbitrary sudo properly denied."
+          REMOTE_EOF

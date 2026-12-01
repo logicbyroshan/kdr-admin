@@ -1,0 +1,52 @@
+# Node
+node_modules/
+dist/
+.vite/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+env/
+ENV/
+*.sqlite3
+*.pre_cms_backup
+*.bak
+media/
+staticfiles/
+
+# Environment Variables
+.env
+.env.local
+!.env.example
+!.env.production.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Tunnels & Binaries
+cloudflared.exe
+*.exe
+
+# Local Agent Lockfiles (keep .agents/ tracked for team-wide GRAVITAS discipline)
+skills-lock.json
+
+# Scratch Scripts
+scratch/
+
+# GRAVITAS runtime session state (contracts, evidence, ledgers - never commit)
+.gravitas/
+
+
+
+
+

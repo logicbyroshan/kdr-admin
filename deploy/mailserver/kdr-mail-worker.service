@@ -1,0 +1,19 @@
+[Unit]
+Description=KDR Softwares Mail Queue & IMAP Sync Worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/projects/apps/kdr/backend/current
+EnvironmentFile=/projects/apps/kdr/backend/.env
+ExecStart=/projects/apps/kdr/backend/.venv/bin/python /projects/apps/kdr/backend/current/manage.py process_mail_queue --loop --interval 30 --sync-imap
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

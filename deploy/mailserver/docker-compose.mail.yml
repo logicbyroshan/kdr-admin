@@ -1,0 +1,50 @@
+# Production Self-Hosted Mail Server for KDR Softwares (mail.kdrsoftwares.in)
+# Uses docker-mailserver (Postfix + Dovecot + Rspamd + Fail2Ban + DKIM)
+# Host VPS IP: 144.79.166.17
+#
+# IMPORTANT PRE-FLIGHT BEFORE STARTING:
+# 1. Add DNS A record: mail.kdrsoftwares.in -> 144.79.166.17 (Cloudflare Proxy OFF / DNS Only)
+# 2. Obtain TLS cert first: sudo certbot certonly --standalone -d mail.kdrsoftwares.in
+# 3. Ensure port 25 outbound is unblocked by VPS provider & PTR for 144.79.166.17 points to mail.kdrsoftwares.in
+
+services:
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    container_name: kdr-mailserver
+    hostname: mail.kdrsoftwares.in
+    restart: unless-stopped
+    ports:
+      - "25:25"    # SMTP inbound MX
+      - "465:465"  # SMTPS (TLS implicit)
+      - "587:587"  # SMTP Submission (STARTTLS)
+      - "993:993"  # IMAPS (SSL/TLS)
+    volumes:
+      - /var/mail/kdr/mail-data/:/var/mail/
+      - /var/mail/kdr/mail-state/:/var/mail-state/
+      - /var/mail/kdr/mail-logs/:/var/log/mail/
+      - /var/mail/kdr/config/:/tmp/docker-mailserver/
+      - /etc/letsencrypt/:/etc/letsencrypt/:ro
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - ENABLE_RSPAMD=1
+      - ENABLE_OPENDKIM=0
+      - ENABLE_OPENDMARC=0
+      - ENABLE_POLICYD_SPF=0
+      - ENABLE_CLAMAV=0
+      - ENABLE_FAIL2BAN=1
+      - ENABLE_MANAGESIEVE=1
+      - ONE_DIR=1
+      - SSL_TYPE=letsencrypt
+      - SSL_DOMAIN=mail.kdrsoftwares.in
+      - PERMIT_DOCKER=none
+      - SPOOF_PROTECTION=1
+      - POSTSCREEN_ACTION=enforce
+      - SMTP_ONLY=0
+      - TZ=Asia/Kolkata
+    cap_add:
+      - NET_ADMIN
+    healthcheck:
+      test: ["CMD-SHELL", "ss -lntp | grep -E ':25|:587|:993' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
