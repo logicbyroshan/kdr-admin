@@ -400,11 +400,12 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({
               </label>
               <select
                 value={mailboxId}
+                disabled={Boolean(initial?.lockedFromReply)}
                 onChange={(e) => {
                   markDirty();
                   setMailboxId(Number(e.target.value));
                 }}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white text-xs font-medium text-slate-800 disabled:bg-slate-100 disabled:text-slate-500"
               >
                 {mailboxes.map((m) => (
                   <option key={m.id} value={m.id} disabled={!m.is_active}>

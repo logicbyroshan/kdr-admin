@@ -5,10 +5,6 @@ export default {
     extend: {
       fontFamily: {
         sans: ['"Space Grotesk"', 'system-ui', '-apple-system', 'sans-serif'],
-        heading: ['"Space Grotesk"', 'system-ui', '-apple-system', 'sans-serif'],
-        script: ['Parisienne', 'cursive'],
-        serif: ['"DM Serif Display"', 'Georgia', 'Times New Roman', 'serif'],
-        editorial: ['"DM Serif Display"', 'Georgia', 'Times New Roman', 'serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
     },

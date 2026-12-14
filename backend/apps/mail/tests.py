@@ -591,4 +591,97 @@ class MailPlatformTests(TestCase):
         self.assertEqual(discard_resp.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(MailMessage.objects.filter(id=draft_id).exists())
 
+    def test_security_and_retry_regression_guards(self):
+        # 1. HTML sanitizer blocks SVG XSS and svg data URIs
+        dirty_svg = '<p>Hi</p><svg onload="alert(1)"><circle/></svg><img src="data:image/svg+xml;base64,PHN2Zz4=" alt="x">'
+        cleaned = sanitize_email_html(dirty_svg)
+        self.assertNotIn('<svg', cleaned)
+        self.assertNotIn('onload', cleaned)
+        self.assertNotIn('data:image/svg+xml', cleaned)
+        self.assertIn('<p>Hi</p>', cleaned)
+
+        # 2. Read-only viewer with mail.view CANNOT PATCH MailMessage
+        viewer = User.objects.create_user(username='mail_viewer', email='mviewer@kdrsoftwares.in', password='StrongPassword!123')
+        AdminProfile.objects.create(user=viewer, role=AdminProfile.ROLE_VIEWER)
+        MailboxAccess.objects.create(user=viewer, mailbox=self.sales_mb, can_read=True, can_send=False, can_manage=False)
+        msg = MailMessage.objects.create(
+            mailbox=self.sales_mb,
+            folder='inbox',
+            direction='inbound',
+            message_id='<viewer-guard@example.com>',
+            from_email='lead@example.com',
+            to_recipients=[{'email': 'sales@kdrsoftwares.in'}],
+            subject='Read Only',
+            body_text='Body',
+        )
+        self.client.force_authenticate(user=viewer)
+        patch_res = self.client.patch(f'/api/v1/panel/mail/messages/{msg.id}/', {'is_read': True}, format='json')
+        self.assertEqual(patch_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3. Contact CSV export escapes formula injection
+        self.client.force_authenticate(user=self.admin_user)
+        MailContact.objects.create(email='csvtest@example.com', name='=HYPERLINK("http://evil")', company='+Injected')
+        csv_res = self.client.get('/api/v1/panel/mail/contacts/export-csv/')
+        self.assertEqual(csv_res.status_code, status.HTTP_200_OK)
+        csv_body = csv_res.content.decode('utf-8')
+        self.assertIn("'=HYPERLINK", csv_body)
+        self.assertIn("'+Injected", csv_body)
+
+        # 4. Attachment filename header strips quotes/newlines
+        evil_att = MailAttachment.objects.create(
+            message=msg,
+            file=SimpleUploadedFile('report.txt', b'ok', content_type='text/plain'),
+            filename='bad";filename="evil.exe',
+            content_type='text/plain',
+            file_size=2,
+        )
+        dl_res = self.client.get(f'/api/v1/panel/mail/attachments/{evil_att.id}/download/')
+        self.assertEqual(dl_res.status_code, status.HTTP_200_OK)
+        self.assertNotIn('";filename="', dl_res['Content-Disposition'])
+
+        # 5. Deferred retry marks old deferred log and dispatches once per message
+        out_msg = MailMessage.objects.create(
+            mailbox=self.hello_mb,
+            folder='sent',
+            direction='outbound',
+            message_id='<retry-1@kdrsoftwares.in>',
+            from_email='hello@kdrsoftwares.in',
+            to_recipients=[{'email': 'retry-target@example.com'}],
+            subject='Retry Test',
+            body_text='Hello',
+            delivery_status='deferred',
+        )
+        old_log = MailDeliveryLog.objects.create(
+            message=out_msg,
+            mailbox=self.hello_mb,
+            direction='outbound',
+            sender_email='hello@kdrsoftwares.in',
+            recipient_email='retry-target@example.com',
+            subject='Retry Test',
+            status='deferred',
+            next_retry_at=timezone.now() - timedelta(minutes=1),
+        )
+        django_mail.outbox.clear()
+        q1 = process_due_mail_queue()
+        self.assertEqual(q1['retries_attempted'], 1)
+        old_log.refresh_from_db()
+        self.assertNotEqual(old_log.status, 'deferred')
+        q2 = process_due_mail_queue()
+        self.assertEqual(q2['retries_attempted'], 0)
+
+        # 6. DSN bounce parser ignores unlogged 3rd-party footer emails
+        dsn = PyEmailMessage()
+        dsn['From'] = 'MAILER-DAEMON@mail.kdrsoftwares.in'
+        dsn['To'] = 'hello@kdrsoftwares.in'
+        dsn['Subject'] = 'Undelivered Mail Returned to Sender'
+        dsn['Message-ID'] = '<dsn-thirdparty@mail.kdrsoftwares.in>'
+        dsn.set_content('550 5.1.1 User unknown. Contact postmaster-support@unrelated-isp.example for help.')
+        self.client.post(
+            '/api/v1/panel/mail/inbound/ingest/',
+            dsn.as_bytes(),
+            content_type='message/rfc822',
+            HTTP_X_KDR_MAIL_SECRET='test-inbound-secret-xyz',
+        )
+        self.assertFalse(MailSuppression.objects.filter(email='postmaster-support@unrelated-isp.example').exists())
+
 

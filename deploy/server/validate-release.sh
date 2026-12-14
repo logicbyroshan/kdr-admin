@@ -187,9 +187,9 @@ def validate_archive(fobj, kind: str) -> None:
     if kind == "backend":
         required = {"manage.py", "kdr_backend/settings.py", "kdr_backend/wsgi.py", "kdr_backend/urls.py", "requirements.txt"}
     else:
-        required = {"index.html", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt", "products/cardflow/index.html"}
+        required = {"index.html", "robots.txt", "logo-sm.webp"}
         if not any(f.startswith("assets/") for f in all_files):
-            raise SystemExit("[frontend] Missing assets/ files in frontend archive")
+            raise SystemExit("[frontend] Missing assets/ files in kdr-admin archive")
 
     missing = sorted(required - all_files)
     if missing:

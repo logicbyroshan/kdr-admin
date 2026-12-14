@@ -8,7 +8,7 @@
     font-kerning: normal;
     font-feature-settings: 'kern' 1, 'liga' 1;
     color: #0f172a;
-    background-color: #f8fafc;
+    background-color: #f4f6f9;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -24,7 +24,7 @@
   input:not([type='checkbox']):not([type='radio']):not([type='file']),
   select,
   textarea {
-    transition: border-color 150ms ease, box-shadow 150ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
 
   input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
@@ -45,23 +45,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-@layer utilities {
-  .font-brand-script {
-    font-family: 'Parisienne', cursive;
-    font-weight: 400;
-    font-style: normal;
-    text-transform: none;
-    letter-spacing: 0;
-    line-height: 1.4;
-  }
-
-  .font-brand-serif {
-    font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif;
-    font-weight: 400;
-  }
+/* Subtle enterprise scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-/* Admin Print Typography (Webmail & Knowledge Docs): DM Serif Display for formal titles, Space Grotesk for body, Parisienne for signature marks */
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+
+/* Admin Print Typography (Webmail & Knowledge Docs) */
 @media print {
   @page {
     margin: 15mm 14mm;
@@ -98,20 +101,5 @@
     font-weight: 400 !important;
     color: #0F172A !important;
     break-after: avoid;
-    page-break-after: avoid;
-  }
-
-  .print-signature,
-  .font-script,
-  .font-brand-script {
-    font-family: 'Parisienne', cursive !important;
-    font-weight: 400 !important;
-  }
-
-  .font-serif,
-  .font-brand-serif {
-    font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif !important;
-    font-weight: 400 !important;
   }
 }
-

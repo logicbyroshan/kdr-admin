@@ -544,4 +544,9 @@ class EmailTemplateSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate_body_html(self, value):
+        from apps.mail.services import sanitize_email_html
+
+        return sanitize_email_html(value)
+
 

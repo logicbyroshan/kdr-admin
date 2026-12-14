@@ -17,20 +17,20 @@ import {
   RotateCcw,
   Search,
   Send,
-  Settings,
   Sparkles,
-  Square,
   ThumbsDown,
   ThumbsUp,
   Trash2,
   X,
 } from 'lucide-react';
-import { API_BASE_URL, ensureCsrfToken, panelApi } from '../../api/client';
+import { panelApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
+import { KDRConfirmDialog } from '../../components/ui/FormControls';
 import { KMMessageMarkdown } from './KMMessageMarkdown';
 import type {
   KMConversation,
   KMConversationMessage,
+  KMPredefinedQA,
   KMProductContextKey,
   KMSuggestedPrompt,
 } from './types';
@@ -61,7 +61,6 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
 
   const canManageKM =
     can('km.edit') || can('km.manage') || can('km.approve') || can('km.publish');
-  const canConfigureAI = can('km.manage');
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
@@ -71,13 +70,11 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
   const [inputText, setInputText] = useState('');
   const [contextNotice, setContextNotice] = useState<string | null>(null);
 
-  // Streaming & generation state
+  // Lookup & generation state (local KB + Prebuilt Q&As, no external LLM streaming)
   const [isGenerating, setIsGenerating] = useState(false);
-  const [streamingContent, setStreamingContent] = useState('');
   const [pendingUserQuestion, setPendingUserQuestion] = useState<string | null>(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
 
   // Inline conversation rename state
   const [renamingId, setRenamingId] = useState<number | null>(null);
@@ -90,6 +87,8 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
 
   // Quick Product Knowledge drawer state
   const [showProductDrawer, setShowProductDrawer] = useState(false);
+  const [showAllPrebuilt, setShowAllPrebuilt] = useState(false);
+  const [confirmDeleteConv, setConfirmDeleteConv] = useState<KMConversation | null>(null);
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -113,17 +112,26 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
     },
   });
 
-  // 3. Fetch dynamically generated starter questions from backend knowledge base
+  // 3. Fetch dynamically generated starter questions + prebuilt product Q&As
   const { data: suggestionsData } = useQuery<{ suggestions: KMSuggestedPrompt[] }>({
     queryKey: ['km-suggestions', productContext],
     queryFn: async () =>
       (await panelApi.get<{ suggestions: KMSuggestedPrompt[] }>(`/km/suggestions/?product_slug=${productContext}`)).data,
   });
 
+  const { data: prebuiltQas = [] } = useQuery<KMPredefinedQA[]>({
+    queryKey: ['km-assistant-qas', productContext],
+    queryFn: async () => {
+      const params = new URLSearchParams({ approval_status: 'approved' });
+      if (productContext && productContext !== 'all') params.set('product_slug', productContext);
+      return (await panelApi.get<KMPredefinedQA[]>(`/km/qa-bank/?${params.toString()}`)).data;
+    },
+  });
+
   // Scroll smoothly to latest output
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeConversation?.messages?.length, streamingContent, pendingUserQuestion]);
+  }, [activeConversation?.messages?.length, pendingUserQuestion]);
 
   // Auto-resize multiline input
   useEffect(() => {
@@ -132,6 +140,11 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
     el.style.height = 'auto';
     el.style.height = `${Math.min(180, Math.max(44, el.scrollHeight))}px`;
   }, [inputText]);
+
+  const formatErr = (err: unknown, label: string) => {
+    const e = err as { response?: { data?: unknown }; message?: string };
+    return `${label}: ${e.response?.data ? JSON.stringify(e.response.data) : e.message}`;
+  };
 
   const renameMutation = useMutation({
     mutationFn: async ({ id, title }: { id: number; title: string }) =>
@@ -143,6 +156,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
         qc.invalidateQueries({ queryKey: ['km-conversation-detail', selectedConversationId] });
       }
     },
+    onError: (err) => setErrorBanner(formatErr(err, 'Rename failed')),
   });
 
   const pinMutation = useMutation({
@@ -151,16 +165,22 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['km-conversations'] });
     },
+    onError: (err) => setErrorBanner(formatErr(err, 'Pin update failed')),
   });
 
   const deleteConvMutation = useMutation({
     mutationFn: async (id: number) => panelApi.delete(`/km/conversations/${id}/`),
     onSuccess: (_, id) => {
+      setConfirmDeleteConv(null);
       if (selectedConversationId === id) {
         setSelectedConversationId(null);
         setContextNotice(null);
       }
       qc.invalidateQueries({ queryKey: ['km-conversations'] });
+    },
+    onError: (err) => {
+      setConfirmDeleteConv(null);
+      setErrorBanner(formatErr(err, 'Delete failed'));
     },
   });
 
@@ -187,6 +207,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
         qc.invalidateQueries({ queryKey: ['km-conversation-detail', selectedConversationId] });
       }
     },
+    onError: (err) => setErrorBanner(formatErr(err, 'Feedback error')),
   });
 
   const handleSelectConversation = (conv: KMConversation) => {
@@ -198,12 +219,8 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
   };
 
   const handleNewChat = () => {
-    if (isGenerating) {
-      abortRef.current?.abort();
-    }
     setSelectedConversationId(null);
     setPendingUserQuestion(null);
-    setStreamingContent('');
     setContextNotice(null);
     setErrorBanner(null);
     setLastFailedQuestion(null);
@@ -227,86 +244,29 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
     }
   };
 
-  const runStreamingEndpoint = async (
+  const runLookupEndpoint = async (
     convId: number,
     endpointPath: 'ask' | 'regenerate',
     bodyPayload: Record<string, unknown>
   ) => {
     setIsGenerating(true);
-    setStreamingContent('');
     setErrorBanner(null);
 
-    const controller = new AbortController();
-    abortRef.current = controller;
-
     try {
-      const csrfToken = await ensureCsrfToken();
-      const response = await fetch(`${API_BASE_URL}/panel/km/conversations/${convId}/${endpointPath}/`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(csrfToken ? { 'X-CSRFToken': csrfToken } : {}),
-        },
-        body: JSON.stringify({ ...bodyPayload, stream: true }),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        const errTxt = await response.text();
-        throw new Error(errTxt || `HTTP ${response.status}`);
-      }
-
-      const contentType = response.headers.get('content-type') || '';
-      if (contentType.includes('text/event-stream') && response.body) {
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let accumulated = '';
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split('\n\n');
-          buffer = events.pop() || '';
-          for (const evt of events) {
-            const dataLine = evt
-              .split('\n')
-              .find((l) => l.startsWith('data: '));
-            if (!dataLine) continue;
-            try {
-              const parsed = JSON.parse(dataLine.slice(6));
-              if (parsed.type === 'delta') {
-                accumulated += parsed.delta;
-                setStreamingContent(accumulated);
-              }
-            } catch {
-              // Ignore partial chunk JSON edge cases
-            }
-          }
-        }
-      }
-
+      await panelApi.post(`/km/conversations/${convId}/${endpointPath}/`, bodyPayload);
       setLastFailedQuestion(null);
       qc.invalidateQueries({ queryKey: ['km-conversations'] });
       await qc.invalidateQueries({ queryKey: ['km-conversation-detail', convId] });
     } catch (err: unknown) {
-      if ((err as { name?: string })?.name === 'AbortError') {
-        await qc.invalidateQueries({ queryKey: ['km-conversation-detail', convId] });
-      } else {
-        setErrorBanner(
-          `Assistant request failed: ${(err as { message?: string })?.message || 'Network or AI provider error'}`
-        );
-        if (typeof bodyPayload.question === 'string') {
-          setLastFailedQuestion(bodyPayload.question);
-        }
+      setErrorBanner(
+        `Knowledge lookup failed: ${(err as { message?: string })?.message || 'Unable to query knowledge base'}`
+      );
+      if (typeof bodyPayload.question === 'string') {
+        setLastFailedQuestion(bodyPayload.question);
       }
     } finally {
       setIsGenerating(false);
-      setStreamingContent('');
       setPendingUserQuestion(null);
-      abortRef.current = null;
     }
   };
 
@@ -334,7 +294,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
         setSelectedConversationId(created.id);
       }
 
-      await runStreamingEndpoint(targetConvId, 'ask', {
+      await runLookupEndpoint(targetConvId, 'ask', {
         question: q,
         product_context: productContext,
       });
@@ -343,20 +303,16 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
       setPendingUserQuestion(null);
       setLastFailedQuestion(q);
       setErrorBanner(
-        `Unable to start conversation: ${(err as { message?: string })?.message || 'Error'}`
+        `Unable to start session: ${(err as { message?: string })?.message || 'Error'}`
       );
     }
   };
 
   const handleRegenerate = async () => {
     if (!selectedConversationId || isGenerating) return;
-    await runStreamingEndpoint(selectedConversationId, 'regenerate', {
+    await runLookupEndpoint(selectedConversationId, 'regenerate', {
       product_context: productContext,
     });
-  };
-
-  const handleStopGeneration = () => {
-    abortRef.current?.abort();
   };
 
   const handleCopyAnswer = (msg: KMConversationMessage) => {
@@ -467,7 +423,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => deleteConvMutation.mutate(conv.id)}
+              onClick={() => setConfirmDeleteConv(conv)}
               className="p-1 rounded hover:bg-white text-slate-400 hover:text-rose-600"
               title="Delete"
             >
@@ -578,17 +534,6 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
                 <span>Knowledge Management</span>
               </button>
             )}
-
-            {canConfigureAI && (
-              <button
-                type="button"
-                onClick={() => onOpenKnowledgeAdmin('ai-settings')}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:bg-slate-100 transition-colors"
-              >
-                <Settings className="w-3.5 h-3.5 text-slate-500" />
-                <span>Settings</span>
-              </button>
-            )}
           </div>
         </aside>
       )}
@@ -653,15 +598,15 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
         <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
           {!selectedConversationId && !pendingUserQuestion ? (
             /* LARGE INITIAL WELCOME SCREEN */
-            <div className="max-w-3xl mx-auto h-full flex flex-col items-center justify-center text-center space-y-6 py-8">
+            <div className="max-w-5xl mx-auto min-h-full flex flex-col items-center justify-center text-center space-y-5 py-6">
               <div className="space-y-2.5">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-[#0062E3] flex items-center justify-center mx-auto">
-                  <Sparkles className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-[#0062E3] flex items-center justify-center mx-auto">
+                  <Sparkles className="w-5 h-5" />
                 </div>
-                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                   Welcome to KDR Knowledge Assistant
                 </h2>
-                <p className="text-sm text-slate-500 max-w-xl mx-auto">
+                <p className="text-sm text-slate-500 max-w-2xl mx-auto">
                   Ask anything about KDR products, services, features, pricing, technical configuration or business operations.
                 </p>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">
@@ -670,15 +615,54 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
                 </div>
               </div>
 
+              {/* Prebuilt Product Q&As (Primary calling-team lookup) */}
+              {prebuiltQas.length > 0 && (
+                <div className="w-full space-y-2.5 text-left pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                      Prebuilt Approved Q&amp;As — {currentProductMeta.label} ({prebuiltQas.length})
+                    </span>
+                    {prebuiltQas.length > 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllPrebuilt((v) => !v)}
+                        className="text-[11px] font-medium text-[#0062E3] hover:underline"
+                      >
+                        {showAllPrebuilt ? 'Show top 6' : `Show all ${prebuiltQas.length} Q&As`}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {(showAllPrebuilt ? prebuiltQas : prebuiltQas.slice(0, 6)).map((qa) => (
+                      <button
+                        key={qa.id}
+                        type="button"
+                        onClick={() => handleSend(qa.canonical_question)}
+                        className="p-3 rounded-lg border border-slate-200 hover:border-[#0062E3] hover:bg-blue-50/40 transition-all text-left group"
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-[10px] font-mono uppercase text-[#0062E3] truncate">
+                            {qa.product_display} • {qa.intent_display}
+                          </span>
+                        </div>
+                        <span className="text-xs font-medium text-slate-800 group-hover:text-slate-950 block line-clamp-2">
+                          {qa.canonical_question}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Dynamic Knowledge-Driven Suggested Questions */}
               {dynamicSuggestions.length > 0 && (
-                <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left pt-2">
+                <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-left pt-1">
                   {dynamicSuggestions.map((item, idx) => (
                     <button
                       key={`${item.question}-${idx}`}
                       type="button"
                       onClick={() => handleSend(item.question)}
-                      className="p-3.5 rounded-xl border border-slate-200 hover:border-[#0062E3] hover:bg-blue-50/40 transition-all group"
+                      className="p-3 rounded-lg border border-slate-200 hover:border-[#0062E3] hover:bg-blue-50/40 transition-all group"
                     >
                       <span className="text-[10px] font-mono uppercase text-[#0062E3] block mb-1">
                         {item.category}
@@ -693,7 +677,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
             </div>
           ) : (
             /* ACTIVE CONVERSATION MESSAGES */
-            <div className="max-w-3xl mx-auto space-y-6 pb-4">
+            <div className="max-w-5xl mx-auto space-y-6 pb-4">
               {contextNotice && (
                 <div className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-[#0062E3] text-center font-medium">
                   {contextNotice}
@@ -902,21 +886,17 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
                 </div>
               )}
 
-              {/* Live Streaming Output */}
+              {/* Local KB Lookup Indicator */}
               {isGenerating && (
                 <div className="flex items-start gap-3">
                   <div className="w-7 h-7 rounded-lg bg-black text-white flex items-center justify-center shrink-0 mt-0.5 text-[11px] font-bold">
                     K
                   </div>
                   <div className="flex-1 min-w-0 bg-slate-50/70 border border-slate-200/80 rounded-2xl rounded-tl-sm px-4 py-3">
-                    {streamingContent ? (
-                      <KMMessageMarkdown content={streamingContent} />
-                    ) : (
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0062E3]" />
-                        <span>Searching KDR Knowledge Base &amp; composing answer...</span>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#0062E3]" />
+                      <span>Checking prebuilt Q&amp;As &amp; verified KDR Knowledge Base...</span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -945,7 +925,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
 
         {/* Sticky Bottom Multiline Input Composer */}
         <div className="px-4 sm:px-8 py-3 border-t border-slate-200/80 bg-white">
-          <div className="max-w-3xl mx-auto">
+          <div className="max-w-5xl mx-auto">
             <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-slate-50/70 focus-within:bg-white focus-within:border-[#0062E3] focus-within:ring-2 focus-within:ring-blue-100 p-2 transition-all">
               <textarea
                 ref={textareaRef}
@@ -962,27 +942,15 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
                 className="flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none resize-none max-h-44"
               />
 
-              {isGenerating ? (
-                <button
-                  type="button"
-                  onClick={handleStopGeneration}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-semibold shrink-0"
-                  title="Stop generating"
-                >
-                  <Square className="w-3.5 h-3.5 fill-current" />
-                  <span>Stop</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={!inputText.trim()}
-                  onClick={() => handleSend()}
-                  className="p-2.5 rounded-xl bg-[#0062E3] hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white transition-colors shrink-0"
-                  title="Send message"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={!inputText.trim() || isGenerating}
+                onClick={() => handleSend()}
+                className="p-2.5 rounded-xl bg-[#0062E3] hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white transition-colors shrink-0"
+                title="Search Q&A & Knowledge Base"
+              >
+                <Send className="w-4 h-4" />
+              </button>
             </div>
             <p className="text-[10px] text-slate-400 text-center mt-1.5">
               Grounded in verified KDR Softwares knowledge. Verify unreleased roadmap items before external commitment.
@@ -1034,6 +1002,19 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
           </div>
         </div>
       )}
+
+      <KDRConfirmDialog
+        isOpen={Boolean(confirmDeleteConv)}
+        title="Delete Conversation"
+        message={`Delete conversation "${confirmDeleteConv?.title}" from your KM history?`}
+        confirmLabel="Delete"
+        danger
+        loading={deleteConvMutation.isPending}
+        onCancel={() => setConfirmDeleteConv(null)}
+        onConfirm={() => {
+          if (confirmDeleteConv) deleteConvMutation.mutate(confirmDeleteConv.id);
+        }}
+      />
     </div>
   );
 };

@@ -117,6 +117,7 @@ TEMPLATES = [
             '### Sales Positioning & Value Breakdown\n'
             '{detailed_answer}\n'
             '{pricing_table}\n'
+            '{conflict_notice}\n'
             '{sources_block}'
         ),
         'required_sections': ['value_proposition', 'verified_proof', 'next_step'],
@@ -133,6 +134,7 @@ TEMPLATES = [
             '### Recommended Sales Response\n'
             '{detailed_answer}\n'
             '{pricing_table}\n'
+            '{conflict_notice}\n'
             '{sources_block}'
         ),
         'required_sections': ['acknowledge', 'evidence_reframe', 'next_step'],

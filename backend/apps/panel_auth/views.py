@@ -2,7 +2,9 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
+from django.db.models import Q
 from django.middleware.csrf import get_token, rotate_token
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
@@ -43,6 +45,7 @@ User = get_user_model()
 
 
 class PanelLoginRateThrottle(AnonRateThrottle):
+    scope = 'panel_login'
     rate = '10/minute'
 
 
@@ -252,7 +255,7 @@ class PanelPasswordResetRequestView(APIView):
             if user:
                 uid = urlsafe_base64_encode(force_bytes(user.pk))
                 token = default_token_generator.make_token(user)
-                panel_origin = getattr(settings, 'PANEL_PUBLIC_URL', 'https://panel.kdrsoftwares.in')
+                panel_origin = getattr(settings, 'PANEL_PUBLIC_URL', 'https://admin.kdrsoftwares.in')
                 reset_link = f'{panel_origin}/reset-password?uid={uid}&token={token}'
                 send_mail(
                     subject='KDR Panel — Password Reset Request',
@@ -288,8 +291,12 @@ class PanelPasswordResetConfirmView(APIView):
             return Response({'detail': 'Invalid or expired reset token.'}, status=status.HTTP_400_BAD_REQUEST)
 
         from django.contrib.auth.password_validation import validate_password
+        from rest_framework.exceptions import ValidationError as DRFValidationError
 
-        validate_password(new_password, user=user)
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            raise DRFValidationError({'detail': ' '.join(exc.messages), 'new_password': exc.messages})
         user.set_password(new_password)
         user.save(update_fields=['password'])
         record_audit_log(
@@ -415,13 +422,17 @@ class PanelUserViewSet(viewsets.ModelViewSet):
         self._guard_super_admin_escalation(target_user=target, serializer=serializer)
         old_role = target.panel_profile.role
         old_active = target.is_active
-        new_role = self.request.data.get('role', old_role)
+        old_suspended = target.panel_profile.is_suspended
+        prof_data = serializer.validated_data.get('panel_profile', {})
+        custom_role = prof_data.get('custom_role')
+        new_role = custom_role.slug if custom_role else prof_data.get('role', old_role)
         new_active = serializer.validated_data.get('is_active', old_active)
+        new_suspended = prof_data.get('is_suspended', old_suspended)
 
-        if target.id == self.request.user.id and (new_role != old_role or not new_active):
+        if target.id == self.request.user.id and (new_role != old_role or not new_active or new_suspended):
             from rest_framework.exceptions import ValidationError
 
-            raise ValidationError('You cannot demote or deactivate your own active Super Admin session.')
+            raise ValidationError('You cannot demote, suspend, or deactivate your own active session.')
 
         user = serializer.save()
         action_name = 'role_change' if user.panel_profile.role != old_role else 'permission_change'
@@ -503,7 +514,12 @@ class PanelUserViewSet(viewsets.ModelViewSet):
         self._guard_super_admin_escalation(target_user=target)
         new_pw = (request.data.get('new_password') or '').strip()
         from django.contrib.auth.password_validation import validate_password
-        validate_password(new_pw, user=target)
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+
+        try:
+            validate_password(new_pw, user=target)
+        except DjangoValidationError as exc:
+            raise DRFValidationError({'detail': ' '.join(exc.messages), 'new_password': exc.messages})
         target.set_password(new_pw)
         target.save(update_fields=['password'])
         profile = target.panel_profile
@@ -688,6 +704,6 @@ class AuditLogListView(generics.ListAPIView):
         if resource_filter:
             qs = qs.filter(resource_type=resource_filter)
         if q:
-            qs = qs.filter(summary__icontains=q) | qs.filter(actor_username__icontains=q)
+            qs = qs.filter(Q(summary__icontains=q) | Q(actor_username__icontains=q))
         return qs[:250]
 

@@ -36,7 +36,7 @@ if [[ "$TEST_SANDBOX" -eq 1 ]]; then
   VISUDO_BIN="${KDR_VISUDO_BIN:-visudo}"
   SKIP_SSH_CHECK="${KDR_TEST_SKIP_SSH_CHECK:-1}"
 else
-  APP_ROOT="/projects/apps/kdr"
+  APP_ROOT="/var/www/kdr"
   STATE_ROOT="/var/lib/kdr-deploy"
   SBIN_DIR="/usr/local/sbin"
   SUDOERS_DIR="/etc/sudoers.d"
@@ -58,7 +58,7 @@ for src_file in validate-release.sh deploy-release.sh rollback-release.sh fd_cop
 done
 
 if [[ "$TEST_SANDBOX" -eq 0 ]]; then
-  for req_dir in "$APP_ROOT" "${APP_ROOT}/backend" "${APP_ROOT}/frontend" "${APP_ROOT}/backend/.venv" "${APP_ROOT}/backend/shared/media"; do
+  for req_dir in "$APP_ROOT" "${APP_ROOT}/backend" "${APP_ROOT}/kdr-admin" "${APP_ROOT}/backend/.venv" "${APP_ROOT}/backend/shared/media"; do
     [[ -d "$req_dir" && ! -L "$req_dir" ]] || {
       echo "[INSTALL ERROR] Expected production directory missing or symlinked: ${req_dir}" >&2
       exit 1
@@ -110,7 +110,7 @@ for check_path in "$STATE_ROOT" "$INCOMING_DIR" "$TRUSTED_DIR"; do
   fi
 done
 
-mkdir -p "$STATE_ROOT" "$INCOMING_DIR" "$TRUSTED_DIR" "${APP_ROOT}/backend/releases" "${APP_ROOT}/frontend/releases"
+mkdir -p "$STATE_ROOT" "$INCOMING_DIR" "$TRUSTED_DIR" "${APP_ROOT}/backend/releases" "${APP_ROOT}/kdr-admin/releases"
 if [[ "$TEST_SANDBOX" -eq 0 ]]; then
   chown root:"${DEPLOY_USER}" "$STATE_ROOT"
   chown "${DEPLOY_USER}:${DEPLOY_USER}" "$INCOMING_DIR"
@@ -150,7 +150,7 @@ echo "[OK] Installed and verified ${SUDOERS_TARGET} (mode 0440)."
 
 echo "=== 5. Inspecting existing production service & baseline (read-only) ==="
 echo "  Backend current symlink : $(readlink -f "${APP_ROOT}/backend/current" 2>/dev/null || echo 'not set')"
-echo "  Frontend dist symlink   : $(readlink -f "${APP_ROOT}/frontend/dist" 2>/dev/null || echo 'not set')"
+echo "  Admin dist symlink      : $(readlink -f "${APP_ROOT}/kdr-admin/dist" 2>/dev/null || echo 'not set')"
 echo "  Backend .venv python    : $("${APP_ROOT}/backend/.venv/bin/python" --version 2>/dev/null || echo 'not found')"
 echo "  Backend gunicorn binary : $(test -x "${APP_ROOT}/backend/.venv/bin/gunicorn" && echo 'present' || echo 'missing')"
 SVC_ACTIVE="$(systemctl is-active kdr-backend.service 2>/dev/null || echo 'unknown')"

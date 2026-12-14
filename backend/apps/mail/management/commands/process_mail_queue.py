@@ -8,7 +8,7 @@ import time
 from django.core.management.base import BaseCommand
 
 from apps.mail.models import MailboxAccount
-from apps.mail.services import process_due_mail_queue, sync_mailbox_via_imap
+from apps.mail.services import cleanup_expired_mail_retention, process_due_mail_queue, sync_mailbox_via_imap
 
 
 class Command(BaseCommand):
@@ -35,6 +35,7 @@ class Command(BaseCommand):
 
         while True:
             res = process_due_mail_queue()
+            ret = cleanup_expired_mail_retention()
             imap_synced = 0
             if do_imap:
                 for mb in MailboxAccount.objects.filter(is_active=True, imap_sync_enabled=True):
@@ -43,7 +44,8 @@ class Command(BaseCommand):
                         imap_synced += sync_res.get('synced', 0)
 
             self.stdout.write(
-                f'Queue tick: scheduled={res["scheduled_dispatched"]}, retries={res["retries_attempted"]}, imap_synced={imap_synced}'
+                f'Queue tick: scheduled={res["scheduled_dispatched"]}, retries={res["retries_attempted"]}, '
+                f'imap_synced={imap_synced}, purged_trash={ret["trash_deleted"]}, purged_spam={ret["spam_deleted"]}'
             )
             if not loop or not running:
                 break

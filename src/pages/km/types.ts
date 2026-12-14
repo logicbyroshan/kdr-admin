@@ -71,6 +71,7 @@ export interface KMRelationship {
   source_article: number;
   target_article: number;
   source_article_title?: string;
+  source_slug?: string;
   target_article_title?: string;
   target_record_type?: string;
   target_product_slug?: string;

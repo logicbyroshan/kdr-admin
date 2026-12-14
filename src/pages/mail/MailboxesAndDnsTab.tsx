@@ -318,6 +318,10 @@ export const MailboxesAndDnsTab: React.FC<MailboxesAndDnsTabProps> = ({ mailboxe
       qc.invalidateQueries({ queryKey: ['panel-mail-dashboard'] });
       onNotify('Domain & Transport settings updated.');
     },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error saving domain settings: ${JSON.stringify(e.response?.data || e.message)}`);
+    },
   });
 
   const verifyDnsMutation = useMutation({
@@ -327,6 +331,10 @@ export const MailboxesAndDnsTab: React.FC<MailboxesAndDnsTabProps> = ({ mailboxe
       qc.invalidateQueries({ queryKey: ['panel-mail-dashboard'] });
       onNotify('Live DNS check completed.');
     },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error verifying DNS: ${JSON.stringify(e.response?.data || e.message)}`);
+    },
   });
 
   const testConnMutation = useMutation({
@@ -334,6 +342,12 @@ export const MailboxesAndDnsTab: React.FC<MailboxesAndDnsTabProps> = ({ mailboxe
       (await panelApi.post('/mail/test-connection/', { protocol })).data,
     onSuccess: (res) => {
       setConnectionResult(JSON.stringify(res, null, 2));
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      const msg = JSON.stringify(e.response?.data || e.message);
+      setConnectionResult(msg);
+      onNotify(`Error testing connection: ${msg}`);
     },
   });
 
@@ -352,11 +366,22 @@ export const MailboxesAndDnsTab: React.FC<MailboxesAndDnsTabProps> = ({ mailboxe
       qc.invalidateQueries({ queryKey: ['panel-mail-access'] });
       onNotify('Mailbox access granted.');
     },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error granting mailbox access: ${JSON.stringify(e.response?.data || e.message)}`);
+    },
   });
 
   const deleteAclMutation = useMutation({
     mutationFn: async (id: number) => panelApi.delete(`/mail/mailbox-access/${id}/`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['panel-mail-access'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['panel-mail-access'] });
+      onNotify('Mailbox access revoked.');
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error revoking mailbox access: ${JSON.stringify(e.response?.data || e.message)}`);
+    },
   });
 
   const dnsChecks: DnsCheckItem[] = domainCfg?.dns_verification_cache?.checks || [];
@@ -1062,6 +1087,98 @@ export const MailboxesAndDnsTab: React.FC<MailboxesAndDnsTabProps> = ({ mailboxe
                 value={cfgForm.inbound_webhook_secret || ''}
                 className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-slate-100 font-mono text-[11px] text-slate-600"
               />
+            </div>
+          </div>
+
+          {/* Security, TLS, Retention & DNS Authentication Policy */}
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+            <span className="font-semibold text-slate-900 block">TLS, Retention &amp; DNS Expected Records</span>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">Trash Retention (days)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={cfgForm.retention_trash_days ?? 30}
+                  onChange={(e) => setCfgForm({ ...cfgForm, retention_trash_days: Number(e.target.value) })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">Spam Retention (days)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={cfgForm.retention_spam_days ?? 30}
+                  onChange={(e) => setCfgForm({ ...cfgForm, retention_spam_days: Number(e.target.value) })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">DKIM Selector</label>
+                <input
+                  type="text"
+                  value={cfgForm.dkim_selector || 'mail'}
+                  onChange={(e) => setCfgForm({ ...cfgForm, dkim_selector: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white font-mono"
+                />
+              </div>
+              <div className="flex flex-col justify-end gap-1.5 pb-1">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={cfgForm.smtp_use_tls ?? true}
+                    onChange={(e) => setCfgForm({ ...cfgForm, smtp_use_tls: e.target.checked })}
+                  />
+                  <span>SMTP STARTTLS</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={cfgForm.imap_use_ssl ?? true}
+                    onChange={(e) => setCfgForm({ ...cfgForm, imap_use_ssl: e.target.checked })}
+                  />
+                  <span>IMAP SSL/TLS</span>
+                </label>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">Expected SPF TXT Record</label>
+                <input
+                  type="text"
+                  value={cfgForm.spf_expected || ''}
+                  onChange={(e) => setCfgForm({ ...cfgForm, spf_expected: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white font-mono text-[11px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">Expected DMARC TXT Record</label>
+                <input
+                  type="text"
+                  value={cfgForm.dmarc_expected || ''}
+                  onChange={(e) => setCfgForm({ ...cfgForm, dmarc_expected: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white font-mono text-[11px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">DKIM Private Key Path</label>
+                <input
+                  type="text"
+                  value={cfgForm.dkim_private_key_path || ''}
+                  onChange={(e) => setCfgForm({ ...cfgForm, dkim_private_key_path: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white font-mono text-[11px]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">DKIM Public TXT Value</label>
+                <input
+                  type="text"
+                  value={cfgForm.dkim_public_key || ''}
+                  onChange={(e) => setCfgForm({ ...cfgForm, dkim_public_key: e.target.value })}
+                  className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white font-mono text-[11px]"
+                />
+              </div>
             </div>
           </div>
         </PanelCard>

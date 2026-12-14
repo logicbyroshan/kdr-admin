@@ -18,7 +18,8 @@ import {
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { KDRCalendarView, type CalendarEventItem } from '../components/ui/CalendarSystem';
-import { PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { KDRConfirmDialog, KDRInput, KDRTextarea } from '../components/ui/FormControls';
+import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 import { ComposeModal, type ComposeInitialState } from './mail/ComposeModal';
 import { ContactsTab } from './mail/ContactsTab';
 import { LogsAndBouncesTab } from './mail/LogsAndBouncesTab';
@@ -42,10 +43,10 @@ export const MailModulePage: React.FC = () => {
   const [composeInitial, setComposeInitial] = useState<ComposeInitialState | undefined>(undefined);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
 
-  // Template editor state
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplateRecord | null>(null);
   const [tplForm, setTplForm] = useState<Partial<EmailTemplateRecord>>({});
   const [testEmailTo, setTestEmailTo] = useState('');
+  const [confirmDeleteTpl, setConfirmDeleteTpl] = useState<EmailTemplateRecord | null>(null);
 
   const { data: dashboard } = useQuery({
     queryKey: ['panel-mail-dashboard'],
@@ -65,8 +66,7 @@ export const MailModulePage: React.FC = () => {
   const { data: scheduledMsgs = [] } = useQuery({
     queryKey: ['panel-mail-scheduled-calendar'],
     enabled: activeTab === 'calendar',
-    queryFn: async () =>
-      (await panelApi.get<MailMessageSummary[]>('/mail/messages/?folder=scheduled')).data,
+    queryFn: async () => (await panelApi.get<MailMessageSummary[]>('/mail/messages/?folder=scheduled')).data,
   });
 
   const calendarEvents = useMemo<CalendarEventItem[]>(() => {
@@ -99,9 +99,7 @@ export const MailModulePage: React.FC = () => {
     setComposeOpen(true);
   };
 
-  const notify = (msg: string) => {
-    setBannerMsg(msg);
-  };
+  const notify = (msg: string) => setBannerMsg(msg);
 
   const selectTemplate = (t: EmailTemplateRecord) => {
     setSelectedTemplate(t);
@@ -129,33 +127,34 @@ export const MailModulePage: React.FC = () => {
   const saveTemplate = useMutation({
     mutationFn: async () => {
       if (selectedTemplate && selectedTemplate.id > 0) {
-        return (
-          await panelApi.patch<EmailTemplateRecord>(
-            `/email-templates/${selectedTemplate.id}/`,
-            tplForm
-          )
-        ).data;
+        return (await panelApi.patch<EmailTemplateRecord>(`/email-templates/${selectedTemplate.id}/`, tplForm)).data;
       }
       return (await panelApi.post<EmailTemplateRecord>('/email-templates/', tplForm)).data;
     },
     onSuccess: (saved) => {
       selectTemplate(saved);
-      notify('Email template saved successfully.');
+      notify('Email template saved.');
       qc.invalidateQueries({ queryKey: ['panel-email-templates'] });
     },
     onError: (err: unknown) => {
       const e = err as { response?: { data?: unknown }; message?: string };
-      notify(`Template save error: ${JSON.stringify(e.response?.data || e.message)}`);
+      notify(`Error saving template: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
   const deleteTemplate = useMutation({
     mutationFn: async (id: number) => panelApi.delete(`/email-templates/${id}/`),
     onSuccess: () => {
+      setConfirmDeleteTpl(null);
       setSelectedTemplate(null);
       setTplForm({});
       notify('Template deleted.');
       qc.invalidateQueries({ queryKey: ['panel-email-templates'] });
+    },
+    onError: (err: unknown) => {
+      setConfirmDeleteTpl(null);
+      const e = err as { response?: { data?: unknown }; message?: string };
+      notify(`Error deleting template: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
@@ -172,8 +171,12 @@ export const MailModulePage: React.FC = () => {
       notify(
         res?.dispatch?.sent
           ? `Test email dispatched (${res.dispatch.smtp_response}).`
-          : `Test dispatch error: ${res?.dispatch?.error || res?.dispatch?.reason}`
+          : `Error: Test dispatch failed (${res?.dispatch?.error || res?.dispatch?.reason})`
       );
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      notify(`Error sending test email: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
@@ -186,9 +189,8 @@ export const MailModulePage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3">
-      {/* Compact Gmail-Style Top Module Header & View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             {
@@ -223,9 +225,9 @@ export const MailModulePage: React.FC = () => {
                 key={t.key}
                 type="button"
                 onClick={() => setActiveTab(t.key as typeof activeTab)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-[#0062E3] text-white shadow-sm'
+                    ? 'bg-[#0062E3] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
@@ -238,7 +240,7 @@ export const MailModulePage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[11px] font-medium border ${
               dashboard?.domain_health?.dns_all_passed
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                 : 'bg-slate-100 text-slate-700 border-slate-200'
@@ -247,33 +249,18 @@ export const MailModulePage: React.FC = () => {
           >
             <Mail className="w-3 h-3 text-[#0062E3]" />
             <span className="font-mono">{dashboard?.domain_health?.mail_host || 'mail.kdrsoftwares.in'}</span>
-            {dashboard?.domain_health?.dns_all_passed && (
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            )}
+            {dashboard?.domain_health?.dns_all_passed && <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />}
           </span>
           {can('mail.send') && (
             <PanelButton type="button" size="sm" onClick={() => openCompose()}>
-              <PenSquare className="w-3.5 h-3.5" />
-              <span>Compose</span>
+              <PenSquare className="w-3.5 h-3.5" /> Compose
             </PanelButton>
           )}
         </div>
       </div>
 
-      {bannerMsg && (
-        <div className="px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs text-slate-800 flex items-center justify-between">
-          <span>{bannerMsg}</span>
-          <button
-            type="button"
-            onClick={() => setBannerMsg(null)}
-            className="text-[#0062E3] font-semibold"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      {bannerMsg && <AlertBanner message={bannerMsg} onDismiss={() => setBannerMsg(null)} />}
 
-      {/* VIEW 1: GMAIL-STYLE 3-PANE EMAIL CLIENT */}
       {activeTab === 'webmail' && (
         <WebmailWorkspace
           mailboxes={mailboxes}
@@ -284,36 +271,36 @@ export const MailModulePage: React.FC = () => {
         />
       )}
 
-      {/* VIEW 2: MAILBOX MANAGEMENT, PASSWORDS, QUOTAS & DNS */}
-      {activeTab === 'settings' && (
-        <MailboxesAndDnsTab mailboxes={mailboxes} onNotify={notify} />
-      )}
+      {activeTab === 'settings' && <MailboxesAndDnsTab mailboxes={mailboxes} onNotify={notify} />}
 
-      {/* VIEW 3: CONTACTS */}
-      {activeTab === 'contacts' && (
-        <ContactsTab onComposeTo={(init) => openCompose(init)} onNotify={notify} />
-      )}
+      {activeTab === 'contacts' && <ContactsTab onComposeTo={(init) => openCompose(init)} onNotify={notify} />}
 
-      {/* VIEW 4: TRANSACTIONAL EMAIL TEMPLATES */}
       {activeTab === 'templates' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <PanelCard
             className={
-              selectedTemplate ? 'lg:col-span-5 overflow-hidden' : 'lg:col-span-12 overflow-hidden'
+              selectedTemplate
+                ? 'lg:col-span-5 xl:col-span-4 overflow-hidden'
+                : 'lg:col-span-12 overflow-hidden'
             }
           >
-            <div className="p-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-900">Reusable Email Templates</span>
               {(can('mail.manage') || can('cms.edit')) && (
-                <PanelButton type="button" size="sm" onClick={startNewTemplate}>
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>New Template</span>
+                <PanelButton type="button" size="xs" onClick={startNewTemplate}>
+                  <Plus className="w-3.5 h-3.5" /> New Template
                 </PanelButton>
               )}
             </div>
 
             {templatesLoading ? (
               <div className="p-6 text-xs text-slate-500">Loading templates...</div>
+            ) : templates.length === 0 ? (
+              <EmptyState
+                icon={<FileText className="w-5 h-5" />}
+                title="No email templates yet"
+                description="Create reusable transactional or outreach templates."
+              />
             ) : (
               <div className="divide-y divide-slate-100">
                 {templates.map((tpl) => (
@@ -322,15 +309,13 @@ export const MailModulePage: React.FC = () => {
                     type="button"
                     onClick={() => selectTemplate(tpl)}
                     className={`w-full text-left p-3.5 hover:bg-slate-50 flex items-start justify-between gap-2 transition-colors ${
-                      selectedTemplate?.id === tpl.id
-                        ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]'
-                        : ''
+                      selectedTemplate?.id === tpl.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
                     }`}
                   >
-                    <div>
-                      <h4 className="text-xs font-semibold text-slate-900">{tpl.name}</h4>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-semibold text-slate-900 truncate">{tpl.name}</h4>
                       <p className="text-[11px] font-mono text-slate-400">{tpl.template_key}</p>
-                      <p className="text-[11px] text-slate-600 truncate max-w-xs mt-0.5">{tpl.subject}</p>
+                      <p className="text-xs text-slate-600 truncate max-w-xs mt-0.5">{tpl.subject}</p>
                     </div>
                     <StatusBadge status={tpl.is_active ? 'active' : 'draft'} />
                   </button>
@@ -340,15 +325,13 @@ export const MailModulePage: React.FC = () => {
           </PanelCard>
 
           {selectedTemplate && (
-            <PanelCard className="lg:col-span-7 p-5 space-y-4 text-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <PanelCard className="lg:col-span-7 xl:col-span-8 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
-                  <span className="text-[10px] font-mono uppercase text-[#0062E3]">
+                  <span className="text-[11px] font-mono uppercase text-[#0062E3]">
                     {selectedTemplate.id > 0 ? `Template #${selectedTemplate.id}` : 'New Template'}
                   </span>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    {tplForm.name || 'Untitled Template'}
-                  </h3>
+                  <h3 className="text-sm font-semibold text-slate-900">{tplForm.name || 'Untitled Template'}</h3>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -356,66 +339,52 @@ export const MailModulePage: React.FC = () => {
                     <PanelButton
                       type="button"
                       size="sm"
+                      loading={saveTemplate.isPending}
                       onClick={() => saveTemplate.mutate()}
-                      disabled={saveTemplate.isPending}
                     >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{saveTemplate.isPending ? 'Saving...' : 'Save Template'}</span>
+                      <Save className="w-3.5 h-3.5" /> {saveTemplate.isPending ? 'Saving...' : 'Save Template'}
                     </PanelButton>
                   )}
                   {can('cms.delete') && selectedTemplate.id > 0 && (
-                    <button
+                    <PanelButton
                       type="button"
-                      onClick={() => {
-                        if (window.confirm(`Delete template "${selectedTemplate.name}"?`)) {
-                          deleteTemplate.mutate(selectedTemplate.id);
-                        }
-                      }}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => setConfirmDeleteTpl(selectedTemplate)}
+                      title="Delete template"
+                      aria-label={`Delete template ${selectedTemplate.name}`}
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </PanelButton>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">Template Name</label>
-                  <input
-                    type="text"
-                    value={tplForm.name || ''}
-                    onChange={(e) => setTplForm((f) => ({ ...f, name: e.target.value }))}
-                    className="w-full px-3 py-1.5 rounded border border-slate-200 text-xs bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Template Key (Slug)
-                  </label>
-                  <input
-                    type="text"
-                    value={tplForm.template_key || ''}
-                    onChange={(e) => setTplForm((f) => ({ ...f, template_key: e.target.value }))}
-                    className="w-full px-3 py-1.5 rounded border border-slate-200 text-xs font-mono bg-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  Email Subject Line
-                </label>
-                <input
-                  type="text"
-                  value={tplForm.subject || ''}
-                  onChange={(e) => setTplForm((f) => ({ ...f, subject: e.target.value }))}
-                  className="w-full px-3 py-1.5 rounded border border-slate-200 text-xs bg-white font-medium"
+                <KDRInput
+                  label="Template Name"
+                  required
+                  value={tplForm.name || ''}
+                  onChange={(e) => setTplForm((f) => ({ ...f, name: e.target.value }))}
+                />
+                <KDRInput
+                  label="Template Key (Slug)"
+                  required
+                  className="font-mono"
+                  value={tplForm.template_key || ''}
+                  onChange={(e) => setTplForm((f) => ({ ...f, template_key: e.target.value }))}
                 />
               </div>
 
-              <div className="p-2.5 rounded bg-slate-50 border border-slate-200/80 space-y-1.5">
-                <span className="text-[11px] font-semibold text-slate-700 block">Template Variables:</span>
+              <KDRInput
+                label="Email Subject Line"
+                required
+                value={tplForm.subject || ''}
+                onChange={(e) => setTplForm((f) => ({ ...f, subject: e.target.value }))}
+              />
+
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 space-y-2">
+                <span className="text-xs font-medium text-slate-700 block">Template Variables</span>
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     'full_name',
@@ -427,58 +396,55 @@ export const MailModulePage: React.FC = () => {
                     'message',
                     'preferred_contact_method',
                   ].map((v) => (
-                    <button
+                    <PanelButton
                       key={v}
                       type="button"
+                      variant="outline"
+                      size="xs"
+                      className="font-mono"
                       onClick={() => insertVariable(v)}
-                      className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-mono text-slate-700 hover:border-[#0062E3] hover:text-[#0062E3]"
                     >
                       + &#123;&#123;{v}&#125;&#125;
-                    </button>
+                    </PanelButton>
                   ))}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">Plaintext Body</label>
-                <textarea
-                  rows={5}
-                  value={tplForm.body_text || ''}
-                  onChange={(e) => setTplForm((f) => ({ ...f, body_text: e.target.value }))}
-                  className="w-full px-3 py-2 rounded border border-slate-200 font-mono text-xs bg-white"
-                />
-              </div>
+              <KDRTextarea
+                label="Plaintext Body"
+                rows={5}
+                className="font-mono"
+                value={tplForm.body_text || ''}
+                onChange={(e) => setTplForm((f) => ({ ...f, body_text: e.target.value }))}
+              />
 
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  HTML Presentation Body
-                </label>
-                <textarea
-                  rows={5}
-                  value={tplForm.body_html || ''}
-                  onChange={(e) => setTplForm((f) => ({ ...f, body_html: e.target.value }))}
-                  className="w-full px-3 py-2 rounded border border-slate-200 font-mono text-xs bg-white"
-                />
-              </div>
+              <KDRTextarea
+                label="HTML Presentation Body"
+                rows={5}
+                className="font-mono"
+                value={tplForm.body_html || ''}
+                onChange={(e) => setTplForm((f) => ({ ...f, body_html: e.target.value }))}
+              />
 
               {selectedTemplate.id > 0 && can('mail.send') && (
                 <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
-                  <input
-                    type="email"
-                    value={testEmailTo}
-                    onChange={(e) => setTestEmailTo(e.target.value)}
-                    placeholder="Send test render to email..."
-                    className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded border border-slate-200 bg-white text-xs"
-                  />
+                  <div className="flex-1 min-w-[220px]">
+                    <KDRInput
+                      type="email"
+                      value={testEmailTo}
+                      onChange={(e) => setTestEmailTo(e.target.value)}
+                      placeholder="Send test render to email..."
+                    />
+                  </div>
                   <PanelButton
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={!testEmailTo.trim() || testTemplateMutation.isPending}
+                    loading={testTemplateMutation.isPending}
+                    disabled={!testEmailTo.trim()}
                     onClick={() => testTemplateMutation.mutate()}
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Send Test Email</span>
+                    <Send className="w-3.5 h-3.5" /> Send Test Email
                   </PanelButton>
                 </div>
               )}
@@ -487,7 +453,6 @@ export const MailModulePage: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW 5: SCHEDULE & FOLLOW-UP CALENDAR */}
       {activeTab === 'calendar' && (
         <KDRCalendarView
           title="Scheduled Emails & Conversation Follow-Up Calendar"
@@ -496,10 +461,8 @@ export const MailModulePage: React.FC = () => {
         />
       )}
 
-      {/* VIEW 6: LOGS & BOUNCES (RESTRICTED TO MAIL ADMIN) */}
       {activeTab === 'logs' && can('mail.admin') && <LogsAndBouncesTab onNotify={notify} />}
 
-      {/* COMPOSE MODAL */}
       <ComposeModal
         isOpen={composeOpen}
         onClose={() => setComposeOpen(false)}
@@ -507,6 +470,19 @@ export const MailModulePage: React.FC = () => {
         correspondents={dashboard?.correspondents}
         initial={composeInitial}
         onDispatched={notify}
+      />
+
+      <KDRConfirmDialog
+        isOpen={Boolean(confirmDeleteTpl)}
+        title="Delete Email Template"
+        message={`Permanently delete template "${confirmDeleteTpl?.name}"?`}
+        confirmLabel="Delete Template"
+        danger
+        loading={deleteTemplate.isPending}
+        onCancel={() => setConfirmDeleteTpl(null)}
+        onConfirm={() => {
+          if (confirmDeleteTpl) deleteTemplate.mutate(confirmDeleteTpl.id);
+        }}
       />
     </div>
   );

@@ -8,7 +8,17 @@ export interface PanelUser {
   first_name: string;
   last_name: string;
   is_active: boolean;
-  role: 'super_admin' | 'content_manager' | 'marketing_manager' | 'sales_manager';
+  role:
+    | 'super_admin'
+    | 'software_management'
+    | 'content_manager'
+    | 'marketing_manager'
+    | 'marketing_executive'
+    | 'sales_manager'
+    | 'sales_executive'
+    | 'mail_admin'
+    | 'viewer'
+    | (string & {});
   mfa_enabled: boolean;
   last_login: string | null;
   last_login_ip: string | null;
@@ -75,6 +85,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     refreshSession();
   }, [refreshSession]);
+
+  useEffect(() => {
+    const onAuthError = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ status?: number }>).detail;
+      if (detail?.status === 401) {
+        setUser(null);
+        setCapabilities(new Set());
+      }
+    };
+    window.addEventListener('kdr-panel:auth-error', onAuthError);
+    return () => window.removeEventListener('kdr-panel:auth-error', onAuthError);
+  }, []);
 
   const logout = useCallback(async () => {
     try {

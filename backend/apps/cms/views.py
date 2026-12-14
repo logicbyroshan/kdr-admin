@@ -1,7 +1,7 @@
 import csv
 from django.contrib.contenttypes.models import ContentType
 from django.db import models as dj_models
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -891,6 +891,48 @@ class PanelSiteSettingsView(APIView):
         )
         return Response(serializer.data)
 
+    def post(self, request):
+        obj, _ = SiteSettings.objects.get_or_create(pk=1)
+        before = PanelSiteSettingsSerializer(obj).data
+        draft = obj.draft_payload if isinstance(obj.draft_payload, dict) else {}
+        incoming = request.data if isinstance(request.data, dict) else {}
+        live_fields = (
+            'company_name',
+            'tagline',
+            'hero_headline',
+            'hero_subheadline',
+            'hero_video_url',
+            'footer_description',
+            'general_email',
+            'support_email',
+            'location_text',
+            'map_embed_url',
+            'social_linkedin',
+            'social_twitter',
+            'social_github',
+            'social_youtube',
+            'meta_title',
+            'meta_description',
+        )
+        merged = {k: draft[k] for k in live_fields if k in draft}
+        for k in live_fields:
+            if k in incoming:
+                merged[k] = incoming[k]
+        merged['draft_payload'] = None
+        serializer = PanelSiteSettingsSerializer(obj, data=merged, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        record_audit_log(
+            request=request,
+            action='publish',
+            resource_type='site_settings',
+            resource_id=1,
+            summary='Published Site Settings configuration',
+            before_data=before,
+            after_data=serializer.data,
+        )
+        return Response(serializer.data)
+
 
 class PanelNavigationViewSet(viewsets.ModelViewSet):
     permission_classes = [IsPanelUser, HasPanelCapability]
@@ -1122,7 +1164,7 @@ class PanelMediaAssetViewSet(viewsets.ModelViewSet):
         if media_type:
             qs = qs.filter(media_type=media_type)
         if q:
-            qs = qs.filter(title__icontains=q) | qs.filter(alt_text__icontains=q)
+            qs = qs.filter(Q(title__icontains=q) | Q(alt_text__icontains=q))
         if unused == 'true':
             unused_ids = [asset.id for asset in qs if not asset.find_references()]
             qs = qs.filter(id__in=unused_ids)
@@ -1264,12 +1306,18 @@ class PanelLeadViewSet(viewsets.ModelViewSet):
 
 
 class PanelEmailTemplateViewSet(viewsets.ModelViewSet):
-    """Allows Content Managers and Super Admins to create and edit operational email templates."""
+    """Allows Content Managers, Mail Admins, Marketing Managers, and Super Admins to manage email templates."""
 
     queryset = EmailTemplate.objects.all().order_by('name', 'id')
     serializer_class = EmailTemplateSerializer
     permission_classes = [IsPanelUser, HasPanelCapability]
-    required_capability = 'cms.edit'
+    capability_by_method = {
+        'GET': ['mail.templates.view', 'mail.view', 'cms.view'],
+        'POST': ['mail.templates.edit', 'mail.manage', 'cms.edit'],
+        'PUT': ['mail.templates.edit', 'mail.manage', 'cms.edit'],
+        'PATCH': ['mail.templates.edit', 'mail.manage', 'cms.edit'],
+        'DELETE': ['mail.templates.edit', 'mail.manage', 'cms.delete'],
+    }
 
     def perform_create(self, serializer):
         obj = serializer.save()

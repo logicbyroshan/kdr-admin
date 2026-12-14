@@ -153,7 +153,7 @@ USE_TZ = True
 # Static & Media Files
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [BASE_DIR / "static"]
+STATICFILES_DIRS = []
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -182,6 +182,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "120/minute",
         "enquiries": "10/hour",
+        "panel_login": "10/minute",
     },
 }
 
@@ -241,7 +242,7 @@ CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_AGE = 28800
 SESSION_COOKIE_DOMAIN = os.environ.get("DJANGO_COOKIE_DOMAIN") or None
 CSRF_COOKIE_DOMAIN = os.environ.get("DJANGO_COOKIE_DOMAIN") or None
-PANEL_PUBLIC_URL = os.environ.get("PANEL_PUBLIC_URL", "https://panel.kdrsoftwares.in")
+PANEL_PUBLIC_URL = os.environ.get("PANEL_PUBLIC_URL", "https://admin.kdrsoftwares.in")
 
 # Email Configuration (SMTP)
 EMAIL_BACKEND = os.environ.get(

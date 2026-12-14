@@ -26,9 +26,9 @@ if [[ "${KDR_TEST_MODE:-0}" == "1" && "${EUID:-$(id -u)}" -ne 0 ]]; then
   DROPIN_PATH="${KDR_DROPIN_PATH:-/tmp/kdr-test-systemd/release.conf}"
   DROPIN_DIR="$(dirname "$DROPIN_PATH")"
   UNIT_OVERRIDE_FILE="${KDR_SYSTEMD_UNIT_PATH:-}"
-  LOCAL_HEALTH_URL="${KDR_HEALTH_URL:-http://127.0.0.1:8015/api/v1/health/}"
-  LOCAL_API_CHECK_URL="${KDR_LOCAL_API_URL:-http://127.0.0.1:8015/api/v1/products/}"
-  PUBLIC_BASE_URL="${KDR_PUBLIC_URL:-https://kdrsoftwares.in}"
+  LOCAL_HEALTH_URL="${KDR_HEALTH_URL:-http://127.0.0.1:8000/api/v1/health/}"
+  LOCAL_API_CHECK_URL="${KDR_LOCAL_API_URL:-http://127.0.0.1:8000/api/v1/products/}"
+  PUBLIC_BASE_URL="${KDR_PUBLIC_URL:-https://admin.kdrsoftwares.in}"
   VALIDATE_BIN="${KDR_VALIDATE_BIN:-/usr/local/sbin/kdr-validate-release}"
   ROLLBACK_BIN="${KDR_ROLLBACK_BIN:-/usr/local/sbin/kdr-rollback-release}"
   FD_COPY_BIN="${KDR_FD_COPY_BIN:-${SCRIPT_DIR}/fd_copy_release.py}"
@@ -36,7 +36,7 @@ if [[ "${KDR_TEST_MODE:-0}" == "1" && "${EUID:-$(id -u)}" -ne 0 ]]; then
   RUNNING_AS_ROOT=0
 else
   # Hardcoded production paths when root — never allow env override escalation via sudo
-  APP_ROOT="/projects/apps/kdr"
+  APP_ROOT="/var/www/kdr"
   INCOMING_ROOT="/var/lib/kdr-deploy/incoming"
   STATE_ROOT="/var/lib/kdr-deploy"
   TRUSTED_ROOT="/var/lib/kdr-deploy/trusted"
@@ -44,9 +44,9 @@ else
   DROPIN_DIR="/etc/systemd/system/${SERVICE_NAME}.d"
   DROPIN_PATH="${DROPIN_DIR}/release.conf"
   UNIT_OVERRIDE_FILE=""
-  LOCAL_HEALTH_URL="http://127.0.0.1:8015/api/v1/health/"
-  LOCAL_API_CHECK_URL="http://127.0.0.1:8015/api/v1/products/"
-  PUBLIC_BASE_URL="https://kdrsoftwares.in"
+  LOCAL_HEALTH_URL="http://127.0.0.1:8000/api/v1/health/"
+  LOCAL_API_CHECK_URL="http://127.0.0.1:8000/api/v1/products/"
+  PUBLIC_BASE_URL="https://admin.kdrsoftwares.in"
   VALIDATE_BIN="/usr/local/sbin/kdr-validate-release"
   ROLLBACK_BIN="/usr/local/sbin/kdr-rollback-release"
   if [[ -f "${SCRIPT_DIR}/kdr-fd-copy" ]]; then
@@ -129,7 +129,7 @@ BACKEND_VENV="${APP_ROOT}/backend/.venv"
 BACKEND_ENV="${APP_ROOT}/backend/.env"
 SHARED_MEDIA="${APP_ROOT}/backend/shared/media"
 BACKEND_RELEASES="${APP_ROOT}/backend/releases"
-FRONTEND_RELEASES="${APP_ROOT}/frontend/releases"
+FRONTEND_RELEASES="${APP_ROOT}/kdr-admin/releases"
 TARGET_BACKEND="${BACKEND_RELEASES}/${RELEASE_ID}"
 TARGET_FRONTEND="${FRONTEND_RELEASES}/${RELEASE_ID}"
 INCOMING_STAGE="${INCOMING_ROOT}/${RELEASE_ID}"
@@ -187,7 +187,7 @@ else
 fi
 
 # 3. Verify preserved production prerequisites & reject symlinked base paths
-for req_dir in "$APP_ROOT" "${APP_ROOT}/backend" "${APP_ROOT}/frontend" "$BACKEND_RELEASES" "$FRONTEND_RELEASES" "$SHARED_MEDIA"; do
+for req_dir in "$APP_ROOT" "${APP_ROOT}/backend" "${APP_ROOT}/kdr-admin" "$BACKEND_RELEASES" "$FRONTEND_RELEASES" "$SHARED_MEDIA"; do
   [[ -d "$req_dir" && ! -L "$req_dir" ]] || { echo "[DEPLOY ERROR] Missing or symlinked required directory: $req_dir" >&2; exit 1; }
 done
 [[ -x "${BACKEND_VENV}/bin/python" ]] || { echo "[DEPLOY ERROR] Missing production venv python: ${BACKEND_VENV}/bin/python" >&2; exit 1; }
@@ -340,8 +340,8 @@ if not is_gunicorn:
 new_tokens = []
 i = 0
 updated_chdir = False
-rel_prefixes = (f"{app_root}/backend/releases/", "/projects/apps/kdr/backend/releases/")
-cur_paths = (f"{app_root}/backend/current", "/projects/apps/kdr/backend/current")
+rel_prefixes = (f"{app_root}/backend/releases/", "/var/www/kdr/backend/releases/")
+cur_paths = (f"{app_root}/backend/current", "/var/www/kdr/backend/current")
 while i < len(tokens):
     tok = tokens[i]
     if tok == "--chdir" and i + 1 < len(tokens):
@@ -367,7 +367,7 @@ while i < len(tokens):
     new_tokens.append(replaced)
     i += 1
 
-# Enforce port 8015 if bind flag is on CLI, while also allowing -c/--config or env config files
+# Enforce port 8000 if bind flag is on CLI, while also allowing -c/--config or env config files
 cli_binds = []
 j = 0
 has_config_flag = False
@@ -386,10 +386,10 @@ while j < len(new_tokens):
     j += 1
 
 if cli_binds:
-    if not any("127.0.0.1:8015" in b or ":8015" in b for b in cli_binds):
-        raise SystemExit(f"[DEPLOY ERROR] Existing Gunicorn CLI --bind ({cli_binds}) missing required port 8015.")
+    if not any("127.0.0.1:8000" in b or ":8000" in b for b in cli_binds):
+        raise SystemExit(f"[DEPLOY ERROR] Existing Gunicorn CLI --bind ({cli_binds}) missing required port 8000.")
 elif not (has_config_flag or has_env_bind):
-    raise SystemExit("[DEPLOY ERROR] Existing Gunicorn ExecStart missing port 8015 bind or -c/--config setting.")
+    raise SystemExit("[DEPLOY ERROR] Existing Gunicorn ExecStart missing port 8000 bind or -c/--config setting.")
 
 def systemd_quote(tok: str) -> str:
     if re.fullmatch(r"[A-Za-z0-9_./:=+-]+", tok):
@@ -539,12 +539,12 @@ verify_rollback_prerequisites() {
     exit 1
   fi
 
-  if [[ -L "${APP_ROOT}/frontend/dist" ]]; then
+  if [[ -L "${APP_ROOT}/kdr-admin/dist" ]]; then
     local prev_fe
-    prev_fe="$(readlink -f "${APP_ROOT}/frontend/dist" 2>/dev/null || true)"
-    [[ -n "$prev_fe" && -d "$prev_fe" ]] || { echo "[DEPLOY ERROR] Existing frontend/dist symlink target invalid: '${prev_fe}'" >&2; exit 1; }
-  elif [[ -e "${APP_ROOT}/frontend/dist" ]]; then
-    echo "[DEPLOY ERROR] ${APP_ROOT}/frontend/dist exists and is not a symlink." >&2
+    prev_fe="$(readlink -f "${APP_ROOT}/kdr-admin/dist" 2>/dev/null || true)"
+    [[ -n "$prev_fe" && -d "$prev_fe" ]] || { echo "[DEPLOY ERROR] Existing kdr-admin/dist symlink target invalid: '${prev_fe}'" >&2; exit 1; }
+  elif [[ -e "${APP_ROOT}/kdr-admin/dist" ]]; then
+    echo "[DEPLOY ERROR] ${APP_ROOT}/kdr-admin/dist exists and is not a symlink." >&2
     exit 1
   fi
 }
@@ -586,12 +586,12 @@ elif [[ -e "${APP_ROOT}/backend/current" ]]; then
   exit 1
 fi
 
-if [[ -L "${APP_ROOT}/frontend/dist" ]]; then
-  PREV_FRONTEND="$(readlink -f "${APP_ROOT}/frontend/dist" 2>/dev/null || true)"
-  [[ -n "$PREV_FRONTEND" && -d "$PREV_FRONTEND" ]] || { echo "[DEPLOY ERROR] Existing frontend/dist symlink target invalid: '${PREV_FRONTEND}'" >&2; exit 1; }
+if [[ -L "${APP_ROOT}/kdr-admin/dist" ]]; then
+  PREV_FRONTEND="$(readlink -f "${APP_ROOT}/kdr-admin/dist" 2>/dev/null || true)"
+  [[ -n "$PREV_FRONTEND" && -d "$PREV_FRONTEND" ]] || { echo "[DEPLOY ERROR] Existing kdr-admin/dist symlink target invalid: '${PREV_FRONTEND}'" >&2; exit 1; }
   printf '%s\n' "$PREV_FRONTEND" > "${BACKUP_DIR}/prev_frontend"
-elif [[ -e "${APP_ROOT}/frontend/dist" ]]; then
-  echo "[DEPLOY ERROR] ${APP_ROOT}/frontend/dist exists and is not a symlink." >&2
+elif [[ -e "${APP_ROOT}/kdr-admin/dist" ]]; then
+  echo "[DEPLOY ERROR] ${APP_ROOT}/kdr-admin/dist exists and is not a symlink." >&2
   exit 1
 fi
 
@@ -682,28 +682,33 @@ echo "[deploy] Reloading systemd and restarting ${SERVICE_NAME}..."
 systemctl daemon-reload
 systemctl restart "$SERVICE_NAME"
 
-# 10. Verify backend service state & local health endpoint on port 8015
+# 10. Verify backend service state & local health endpoint on port 8000
 echo "[deploy] Waiting for backend health check (${LOCAL_HEALTH_URL})..."
 BACKEND_OK=0
 for attempt in $(seq 1 15); do
   if systemctl is-active --quiet "$SERVICE_NAME" && curl -fsS -m 5 "$LOCAL_HEALTH_URL" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; then
     BACKEND_OK=1
-    echo "[deploy] Backend healthy on port 8015 (attempt ${attempt})."
+    echo "[deploy] Backend healthy on port 8000 (attempt ${attempt})."
     break
   fi
   sleep 1
 done
-[[ "$BACKEND_OK" -eq 1 ]] || { echo "[DEPLOY ERROR] Backend failed health check on port 8015." >&2; exit 1; }
+[[ "$BACKEND_OK" -eq 1 ]] || { echo "[DEPLOY ERROR] Backend failed health check on port 8000." >&2; exit 1; }
 
 curl -fsS -m 5 "$LOCAL_API_CHECK_URL" >/dev/null || { echo "[DEPLOY ERROR] Local API smoke check failed: ${LOCAL_API_CHECK_URL}" >&2; exit 1; }
 
-# 11. Switch live frontend symlink atomically
-echo "[deploy] Switching live frontend symlink -> ${TARGET_FRONTEND}..."
-atomic_symlink "$TARGET_FRONTEND" "${APP_ROOT}/frontend/dist"
+if systemctl is-active --quiet kdr-mail-worker.service; then
+  echo "[deploy] Restarting kdr-mail-worker.service..."
+  systemctl restart kdr-mail-worker.service
+fi
 
-# 12. Public HTTPS website smoke tests
-echo "[deploy] Running production website smoke checks (${PUBLIC_BASE_URL})..."
-for path in "/" "/robots.txt" "/sitemap.xml" "/llms.txt" "/products/cardflow/"; do
+# 11. Switch live kdr-admin dist symlink atomically
+echo "[deploy] Switching live kdr-admin dist symlink -> ${TARGET_FRONTEND}..."
+atomic_symlink "$TARGET_FRONTEND" "${APP_ROOT}/kdr-admin/dist"
+
+# 12. Public HTTPS admin smoke tests
+echo "[deploy] Running production admin smoke checks (${PUBLIC_BASE_URL})..."
+for path in "/" "/robots.txt"; do
   url="${PUBLIC_BASE_URL}${path}"
   code="$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "$url" || echo '000')"
   if [[ "$code" != "200" ]]; then

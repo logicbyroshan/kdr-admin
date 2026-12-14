@@ -354,17 +354,13 @@ class KMPlatformTests(TestCase):
         self.assertIn('did not find an approved record', ask_missing.data['message']['content'])
         self.assertTrue(KMUnansweredQuery.objects.filter(question__icontains='Quantum Blockchain').exists())
 
-        # 5. SSE Streaming mode & Regenerate
-        stream_resp = self.auth_client.post(f'/api/v1/panel/km/conversations/{conv_id}/ask/', {
+        # 5. Direct JSON Q&A / KB Answer + Regenerate (no external AI/streaming)
+        ask_json_resp = self.auth_client.post(f'/api/v1/panel/km/conversations/{conv_id}/ask/', {
             'question': 'What features are included in EazeFlow Premium?',
             'product_context': 'eazeflow',
-            'stream': True,
         }, format='json')
-        self.assertEqual(stream_resp.status_code, status.HTTP_200_OK)
-        self.assertIn('text/event-stream', stream_resp['Content-Type'])
-        raw_stream = b''.join(stream_resp.streaming_content).decode('utf-8')
-        self.assertIn('₹149', raw_stream)
-        self.assertIn('"type": "done"', raw_stream)
+        self.assertEqual(ask_json_resp.status_code, status.HTTP_201_CREATED)
+        self.assertIn('₹149', ask_json_resp.data['message']['content'])
 
         regen_res = self.auth_client.post(f'/api/v1/panel/km/conversations/{conv_id}/regenerate/', {
             'product_context': 'eazeflow',

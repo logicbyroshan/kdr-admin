@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import io
 from email.utils import make_msgid
+import os
+import re
 
 from django.db import transaction
 from django.db.models import Count, Q
@@ -19,6 +21,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.cms.views import _csv_safe
 from apps.enquiries.models import Enquiry
 from apps.panel_auth.audit import record_audit_log
 from apps.panel_auth.models import AdminProfile
@@ -493,8 +496,8 @@ class MailMessageViewSet(viewsets.ModelViewSet):
     capability_by_method = {
         'GET': 'mail.view',
         'POST': 'mail.send',
-        'PUT': 'mail.view',
-        'PATCH': 'mail.view',
+        'PUT': ['mail.manage', 'mail.send'],
+        'PATCH': ['mail.manage', 'mail.send'],
         'DELETE': ['mail.manage', 'mail.send'],
     }
     parser_classes = [JSONParser, MultiPartParser, FormParser]
@@ -713,7 +716,7 @@ class MailMessageViewSet(viewsets.ModelViewSet):
             dispatch_result = dispatch_mail_message(msg, include_signature=data.get('include_signature', True))
             record_audit_log(
                 request=request,
-                action='send_mail',
+                action='create',
                 resource_type='mail_message',
                 resource_id=msg.id,
                 summary=f'Dispatched email "{msg.subject[:60]}" from {mailbox.email}',
@@ -818,7 +821,8 @@ class MailAttachmentDownloadView(APIView):
 
         resp = FileResponse(att.file.open('rb'), content_type=ctype if is_safe_inline else (att.content_type or 'application/octet-stream'))
         disposition = 'inline' if is_safe_inline else 'attachment'
-        resp['Content-Disposition'] = f'{disposition}; filename="{att.filename}"'
+        safe_name = re.sub(r'[^A-Za-z0-9._ -]', '_', os.path.basename(att.filename or 'attachment')).strip() or 'attachment'
+        resp['Content-Disposition'] = f'{disposition}; filename="{safe_name}"'
         resp['X-Content-Type-Options'] = 'nosniff'
         resp['Content-Security-Policy'] = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'self'"
         return resp
@@ -937,7 +941,16 @@ class MailContactViewSet(viewsets.ModelViewSet):
         writer = csv.writer(buf)
         writer.writerow(['name', 'email', 'company', 'phone', 'group', 'product_interest', 'consent_status', 'source'])
         for c in qs:
-            writer.writerow([c.name, c.email, c.company, c.phone, c.group, c.product_interest, c.consent_status, c.source])
+            writer.writerow([
+                _csv_safe(c.name),
+                _csv_safe(c.email),
+                _csv_safe(c.company),
+                _csv_safe(c.phone),
+                _csv_safe(c.group),
+                _csv_safe(c.product_interest),
+                _csv_safe(c.consent_status),
+                _csv_safe(c.source),
+            ])
         resp = HttpResponse(buf.getvalue(), content_type='text/csv')
         resp['Content-Disposition'] = 'attachment; filename="kdr-mail-contacts.csv"'
         return resp
@@ -1278,7 +1291,7 @@ class MailCampaignViewSet(viewsets.ModelViewSet):
         res = dispatch_campaign(camp)
         record_audit_log(
             request=request,
-            action='send_mail',
+            action='publish',
             resource_type='mail_campaign',
             resource_id=camp.id,
             summary=f'Dispatched campaign "{camp.name}" ({res.get("accepted", 0)} accepted, {res.get("suppressed_excluded", 0)} excluded)',

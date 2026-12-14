@@ -79,6 +79,7 @@ class KMRevisionSerializer(serializers.ModelSerializer):
 
 class KMRelationshipSerializer(serializers.ModelSerializer):
     source_article_title = serializers.ReadOnlyField(source='source_article.title')
+    source_slug = serializers.ReadOnlyField(source='source_article.slug')
     target_article_title = serializers.ReadOnlyField(source='target_article.title')
     target_record_type = serializers.ReadOnlyField(source='target_article.record_type')
     target_product_slug = serializers.ReadOnlyField(source='target_article.product_slug')
@@ -92,6 +93,7 @@ class KMRelationshipSerializer(serializers.ModelSerializer):
             'source_article',
             'target_article',
             'source_article_title',
+            'source_slug',
             'target_article_title',
             'target_record_type',
             'target_product_slug',
@@ -265,6 +267,14 @@ class KMArticleWriteSerializer(serializers.ModelSerializer):
             'change_summary',
         ]
         read_only_fields = ['id', 'version', 'word_count']
+
+    def validate_slug(self, value):
+        qs = KMArticle.objects.filter(slug=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('A KM article with this slug already exists.')
+        return value
 
     def create(self, validated_data):
         change_summary = validated_data.pop('change_summary', 'Initial creation')

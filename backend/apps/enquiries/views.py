@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class EnquiryRateThrottle(AnonRateThrottle):
+    scope = "enquiries"
     rate = "10/hour"
 
 

@@ -233,6 +233,18 @@ def get_allowed_km_products(profile) -> list[str]:
     return []
 
 
+def get_allowed_km_collections(profile) -> list[str]:
+    """Empty list means unrestricted across KM collections."""
+    if not profile or profile.role == AdminProfile.ROLE_SUPER_ADMIN:
+        return []
+    if profile.custom_role and profile.custom_role.allowed_km_collections:
+        return [str(x) for x in profile.custom_role.allowed_km_collections]
+    db_role = PanelRole.objects.filter(slug=profile.role).first()
+    if db_role and db_role.allowed_km_collections:
+        return [str(x) for x in db_role.allowed_km_collections]
+    return []
+
+
 def user_has_capability(user, capability: str) -> bool:
     caps = get_effective_capabilities(user)
     return capability in caps

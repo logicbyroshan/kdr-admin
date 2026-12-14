@@ -1,7 +1,9 @@
 import json
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 from django.db import models as dj_models
-from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
@@ -16,6 +18,7 @@ from apps.panel_auth.models import AuditLog
 from apps.panel_auth.permissions import (
     HasPanelCapability,
     IsPanelUser,
+    get_allowed_km_collections,
     get_allowed_km_products,
     get_user_profile,
     user_has_capability,
@@ -79,7 +82,15 @@ from .serializers import (
 )
 
 
-def record_km_audit(request, action_name: str, resource_id: str, summary: str, before=None, after=None):
+def record_km_audit(
+    request,
+    action_name: str,
+    resource_id: str,
+    summary: str,
+    before=None,
+    after=None,
+    resource_type: str = 'km_article',
+):
     try:
         actor = request.user if request and request.user.is_authenticated else None
         username = actor.username if actor else 'system'
@@ -89,7 +100,7 @@ def record_km_audit(request, action_name: str, resource_id: str, summary: str, b
             actor_username=username,
             actor_role=role,
             action=action_name,
-            resource_type='km_article',
+            resource_type=resource_type,
             resource_id=str(resource_id),
             summary=summary,
             before_data=before,
@@ -98,7 +109,7 @@ def record_km_audit(request, action_name: str, resource_id: str, summary: str, b
             user_agent=request.META.get('HTTP_USER_AGENT', '')[:255] if request else '',
         )
     except Exception:
-        pass
+        logger.exception('Failed to record KM audit log for %s (%s)', resource_type, resource_id)
 
 
 class KMCollectionViewSet(viewsets.ModelViewSet):
@@ -117,6 +128,9 @@ class KMCollectionViewSet(viewsets.ModelViewSet):
         qs = super().get_queryset()
         if not user_has_capability(self.request.user, 'km.restricted'):
             qs = qs.exclude(visibility='restricted')
+        allowed_cols = get_allowed_km_collections(get_user_profile(self.request.user))
+        if allowed_cols:
+            qs = qs.filter(dj_models.Q(slug__in=allowed_cols) | dj_models.Q(id__in=[int(c) for c in allowed_cols if c.isdigit()]))
         return qs
 
     @action(detail=False, methods=['get'])
@@ -160,6 +174,10 @@ class KMArticleViewSet(viewsets.ModelViewSet):
 
         if allowed_products:
             qs = qs.filter(dj_models.Q(product_slug__in=allowed_products) | dj_models.Q(product_slug=''))
+        allowed_cols = get_allowed_km_collections(profile)
+        if allowed_cols:
+            allowed_col_ids = [int(c) for c in allowed_cols if c.isdigit()]
+            qs = qs.filter(dj_models.Q(collection__slug__in=allowed_cols) | dj_models.Q(collection_id__in=allowed_col_ids))
 
         # Filter out other people's private articles unless super admin
         if not user.is_superuser:
@@ -486,8 +504,9 @@ class KMDocumentViewSet(viewsets.ModelViewSet):
     permission_classes = [IsPanelUser, HasPanelCapability]
     capability_by_method = {
         'GET': 'km.view',
-        'POST': 'km.edit',
-        'PATCH': 'km.edit',
+        'POST': ['km.resources.manage', 'km.manage'],
+        'PUT': ['km.resources.manage', 'km.manage'],
+        'PATCH': ['km.resources.manage', 'km.manage'],
         'DELETE': 'km.delete',
     }
     serializer_class = KMDocumentSerializer
@@ -573,7 +592,7 @@ class KMDocumentViewSet(viewsets.ModelViewSet):
             doc = KMDocument.objects.create(
                 title=(request.data.get('title') or res['title'])[:255],
                 file_type='url',
-                asset_type='guide',
+                asset_type='other',
                 product_slug=prod_slug,
                 version_label='url-import',
                 approval_status='in_review',
@@ -784,8 +803,9 @@ class KMCustomerFAQViewSet(viewsets.ModelViewSet):
     permission_classes = [IsPanelUser, HasPanelCapability]
     capability_by_method = {
         'GET': 'km.view',
-        'POST': 'km.edit',
-        'PATCH': 'km.edit',
+        'POST': ['km.resources.manage', 'km.manage'],
+        'PUT': ['km.resources.manage', 'km.manage'],
+        'PATCH': ['km.resources.manage', 'km.manage'],
         'DELETE': 'km.delete',
     }
     serializer_class = KMCustomerFAQSerializer
@@ -836,8 +856,9 @@ class KMUseCaseViewSet(viewsets.ModelViewSet):
     permission_classes = [IsPanelUser, HasPanelCapability]
     capability_by_method = {
         'GET': 'km.view',
-        'POST': 'km.edit',
-        'PATCH': 'km.edit',
+        'POST': ['km.resources.manage', 'km.manage'],
+        'PUT': ['km.resources.manage', 'km.manage'],
+        'PATCH': ['km.resources.manage', 'km.manage'],
         'DELETE': 'km.delete',
     }
     serializer_class = KMUseCaseSerializer
@@ -1110,23 +1131,8 @@ class KMSearchView(APIView):
         })
 
 
-def _sse_stream_generator(assistant_msg: KMConversationMessage, conversation: KMConversation):
-    """Streams an assistant reply in responsive SSE token chunks followed by final structured metadata."""
-    content = assistant_msg.content or ''
-    step = 48
-    for i in range(0, len(content), step):
-        chunk = content[i : i + step]
-        yield f"data: {json.dumps({'type': 'delta', 'delta': chunk}, ensure_ascii=False)}\n\n"
-    payload = {
-        'type': 'done',
-        'conversation': KMConversationListSerializer(conversation).data,
-        'message': KMConversationMessageSerializer(assistant_msg).data,
-    }
-    yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
-
 class KMConversationViewSet(viewsets.ModelViewSet):
-    """User-scoped GPT-style conversations with multi-turn RAG synthesis and SSE streaming."""
+    """User-scoped Q&A and grounded Knowledge Base sessions (no external LLM/streaming)."""
 
     permission_classes = [IsPanelUser, HasPanelCapability]
     required_capability = 'km.view'
@@ -1160,7 +1166,6 @@ class KMConversationViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Question text is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
         product_override = (request.data.get('product_context') or '').strip() or None
-        stream_mode = bool(request.data.get('stream', False))
 
         has_restricted = user_has_capability(request.user, 'km.restricted')
         can_view_pricing = user_has_capability(request.user, 'km.pricing.view')
@@ -1178,15 +1183,6 @@ class KMConversationViewSet(viewsets.ModelViewSet):
         )
         assistant_msg = res['assistant_message']
 
-        if stream_mode:
-            resp = StreamingHttpResponse(
-                _sse_stream_generator(assistant_msg, res['conversation']),
-                content_type='text/event-stream',
-            )
-            resp['Cache-Control'] = 'no-cache'
-            resp['X-Accel-Buffering'] = 'no'
-            return resp
-
         return Response({
             'conversation': KMConversationListSerializer(res['conversation']).data,
             'message': KMConversationMessageSerializer(assistant_msg, context={'request': request}).data,
@@ -1203,7 +1199,6 @@ class KMConversationViewSet(viewsets.ModelViewSet):
         conversation.messages.filter(role='assistant', created_at__gte=last_user_msg.created_at).delete()
 
         product_override = (request.data.get('product_context') or '').strip() or None
-        stream_mode = bool(request.data.get('stream', False))
         has_restricted = user_has_capability(request.user, 'km.restricted')
         can_view_pricing = user_has_capability(request.user, 'km.pricing.view')
         allowed_products = get_allowed_km_products(get_user_profile(request.user))
@@ -1219,14 +1214,6 @@ class KMConversationViewSet(viewsets.ModelViewSet):
             persist_user_message=False,
         )
         assistant_msg = res['assistant_message']
-        if stream_mode:
-            resp = StreamingHttpResponse(
-                _sse_stream_generator(assistant_msg, res['conversation']),
-                content_type='text/event-stream',
-            )
-            resp['Cache-Control'] = 'no-cache'
-            resp['X-Accel-Buffering'] = 'no'
-            return resp
 
         return Response({
             'conversation': KMConversationListSerializer(res['conversation']).data,
@@ -1423,9 +1410,10 @@ class KMPredefinedQAViewSet(viewsets.ModelViewSet):
         rebuild_km_index()
         record_km_audit(
             request=request,
-            action_name='approve',
+            action_name='publish',
             resource_id=str(qa.id),
             summary=f'Approved Predefined Q&A #{qa.id} ({qa.product_slug})',
+            resource_type='km_predefined_qa',
         )
         return Response(KMPredefinedQASerializer(qa).data)
 

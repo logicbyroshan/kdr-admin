@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertOctagon,
   Archive,
+  ArrowLeft,
   Bookmark,
   Check,
   CheckSquare,
@@ -41,6 +42,7 @@ import {
 import { panelApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { KDRDateTimePicker } from '../../components/ui/CalendarSystem';
+import { KDRConfirmDialog } from '../../components/ui/FormControls';
 import { PanelButton, PanelCard } from '../../components/ui/Primitives';
 import type { ComposeInitialState } from './ComposeModal';
 import type {
@@ -63,6 +65,7 @@ interface WebmailWorkspaceProps {
 const SYSTEM_FOLDERS = [
   { key: 'all_inboxes', label: 'All Inboxes', icon: Layers, countKey: 'all_inboxes_unread' as const },
   { key: 'inbox', label: 'Inbox', icon: Inbox, countKey: 'inbox_unread' as const },
+  { key: 'assigned_to_me', label: 'Assigned to Me', icon: MailCheck, countKey: undefined },
   { key: 'starred', label: 'Starred', icon: Star, countKey: 'starred' as const },
   { key: 'snoozed', label: 'Snoozed', icon: Clock, countKey: 'snoozed' as const },
   { key: 'sent', label: 'Sent', icon: Send, countKey: 'sent' as const },
@@ -135,6 +138,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
   const [newFolderName, setNewFolderName] = useState('');
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [noteText, setNoteText] = useState('');
+  const [confirmPermanentDeleteIds, setConfirmPermanentDeleteIds] = useState<number[] | null>(null);
 
   const { data: teamUsers = [] } = useQuery({
     queryKey: ['panel-mail-team-users'],
@@ -150,6 +154,10 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
       qc.invalidateQueries({ queryKey: ['panel-mail-messages'] });
       onNotify('Conversation workflow updated.');
     },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error updating workflow: ${JSON.stringify(e.response?.data || e.message)}`);
+    },
   });
 
   const addNoteMutation = useMutation({
@@ -158,6 +166,11 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
     onSuccess: () => {
       setNoteText('');
       qc.invalidateQueries({ queryKey: ['panel-mail-message-detail', activeMessageId] });
+      onNotify('Internal note saved.');
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error adding note: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
@@ -307,6 +320,11 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
       setNewFolderName('');
       setShowNewFolderInput(false);
       qc.invalidateQueries({ queryKey: ['panel-mail-folders'] });
+      onNotify('Custom folder created.');
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      onNotify(`Error creating folder: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
@@ -675,11 +693,11 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
         </div>
       </PanelCard>
 
-      {/* MAIN 3-PANE GMAIL WORKSPACE */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-[700px]">
+      {/* MAIN 2-PANE GMAIL WORKSPACE */}
+      <div className="flex flex-col lg:flex-row gap-3 min-h-[calc(100vh-220px)]">
         {/* PANE 1: COLLAPSIBLE LEFT SIDEBAR (FOLDERS + MAILBOX ACCOUNTS) */}
         {!sidebarCollapsed && (
-          <PanelCard className="lg:col-span-3 xl:col-span-2 p-3 flex flex-col gap-3 bg-white">
+          <PanelCard className="w-full lg:w-56 xl:w-60 shrink-0 p-3 flex flex-col gap-3 bg-white">
             {can('mail.send') && (
               <PanelButton
                 type="button"
@@ -703,7 +721,9 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                 const count =
                   f.key === 'all_inboxes'
                     ? (dashboard?.folder_counts?.all_inboxes_unread ?? totalUnreadAll)
-                    : (dashboard?.folder_counts?.[f.countKey] ?? 0);
+                    : f.countKey
+                    ? (dashboard?.folder_counts?.[f.countKey] ?? 0)
+                    : 0;
                 return (
                   <button
                     key={f.key}
@@ -714,6 +734,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                         setSelectedMailboxId('all');
                       }
                       setActiveCustomFolderId(null);
+                      setActiveMessageId(null);
                       setSelectedIds([]);
                       setPage(1);
                     }}
@@ -868,6 +889,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                   type="button"
                   onClick={() => {
                     setActiveCustomFolderId(cf.id);
+                    setActiveMessageId(null);
                     setSelectedIds([]);
                     setPage(1);
                   }}
@@ -908,289 +930,342 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
           </PanelCard>
         )}
 
-        {/* PANE 2: CENTER MESSAGE LIST */}
-        <PanelCard
-          className={`${
-            sidebarCollapsed ? 'lg:col-span-5 xl:col-span-5' : 'lg:col-span-4 xl:col-span-4'
-          } flex flex-col overflow-hidden bg-white`}
-        >
-          {/* List Toolbar: Filter Chips, Select All, Pagination */}
-          <div className="p-2.5 border-b border-slate-100 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={selectAllVisible}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 mr-1"
-                  title="Select all visible messages"
-                >
-                  <CheckSquare className="w-3 h-3" />
-                  <span>{selectedIds.length > 0 ? `${selectedIds.length}` : 'All'}</span>
-                </button>
-                {(['all', 'unread', 'starred', 'attachments'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      setFilterMode(m);
-                      setPage(1);
-                    }}
-                    className={`px-2 py-0.5 rounded-full capitalize font-medium transition-colors ${
-                      filterMode === m
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    {m === 'attachments' ? 'Files' : m}
-                  </button>
-                ))}
-              </div>
-
-              {/* Pagination indicator & Prev/Next */}
-              <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                <span>
-                  {rangeStart}–{rangeEnd} of {totalCount}
-                </span>
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
-                  title="Newer messages"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
-                  title="Older messages"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => refetchMessages()}
-                  className="p-1 rounded hover:bg-slate-100 text-slate-500"
-                  title="Refresh list"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin text-[#0062E3]' : ''}`} />
-                </button>
-              </div>
-            </div>
-
-            {/* Bulk Action Bar */}
-            {selectedIds.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'mark_read' })}
-                  className="px-2 py-1 text-[11px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
-                >
-                  Mark Read
-                </button>
-                <button
-                  type="button"
-                  onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'mark_unread' })}
-                  className="px-2 py-1 text-[11px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
-                >
-                  Mark Unread
-                </button>
-                <button
-                  type="button"
-                  onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'star' })}
-                  className="px-2 py-1 text-[11px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
-                >
-                  Star
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSnoozePreset(selectedIds, 4)}
-                  className="px-2 py-1 text-[11px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
-                >
-                  Snooze 4h
-                </button>
-                <button
-                  type="button"
-                  onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'move_archive' })}
-                  className="px-2 py-1 text-[11px] rounded bg-slate-100 hover:bg-slate-200 text-slate-700"
-                >
-                  Archive
-                </button>
-                <button
-                  type="button"
-                  onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'move_spam' })}
-                  className="px-2 py-1 text-[11px] rounded bg-amber-50 hover:bg-amber-100 text-amber-800"
-                >
-                  Spam
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      activeFolder === 'trash' &&
-                      !window.confirm(`Permanently delete ${selectedIds.length} message(s)? This cannot be undone.`)
-                    ) {
-                      return;
-                    }
-                    bulkAction.mutate({
-                      ids: selectedIds,
-                      action: activeFolder === 'trash' ? 'delete_forever' : 'move_trash',
-                    });
-                  }}
-                  className="px-2 py-1 text-[11px] rounded bg-rose-50 hover:bg-rose-100 text-rose-700"
-                >
-                  {activeFolder === 'trash' ? 'Delete Forever' : 'Delete'}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Scrollable Message List */}
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
-            {messages.length === 0 ? (
-              <div className="p-10 text-center space-y-2">
-                <Inbox className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-xs font-medium text-slate-600">
-                  No messages in{' '}
-                  {activeCustomFolderId
-                    ? 'label'
-                    : activeFolder === 'all_inboxes'
-                    ? 'All Inboxes'
-                    : activeFolder}
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  {searchQuery
-                    ? 'No messages matched your search query. Try clearing filters.'
-                    : 'Inbound and outbound emails synced from mail.kdrsoftwares.in appear here automatically.'}
-                </p>
-              </div>
-            ) : (
-              messages.map((m) => {
-                const selected = activeMessageId === m.id;
-                const checked = selectedIds.includes(m.id);
-                const ts = m.received_at || m.sent_at || m.created_at;
-                return (
-                  <div
-                    key={m.id}
-                    onClick={() => setActiveMessageId(m.id)}
-                    className={`p-3 cursor-pointer flex items-start gap-2.5 transition-colors ${
-                      selected
-                        ? 'bg-blue-50/80 border-l-2 border-l-[#0062E3]'
-                        : !m.is_read
-                        ? 'bg-white hover:bg-slate-50'
-                        : 'bg-slate-50/40 hover:bg-slate-100/60'
-                    }`}
-                  >
-                    <div
-                      className="pt-0.5 flex flex-col items-center gap-1.5"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleSelect(m.id)}
-                        className="rounded border-slate-300"
-                        aria-label={`Select message ${m.subject}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          bulkAction.mutate({ ids: [m.id], action: m.is_starred ? 'unstar' : 'star' })
-                        }
-                        className={m.is_starred ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}
-                        title={m.is_starred ? 'Starred' : 'Not starred'}
-                      >
-                        <Star className="w-3.5 h-3.5" fill={m.is_starred ? 'currentColor' : 'none'} />
-                      </button>
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`text-xs truncate ${
-                            !m.is_read ? 'font-bold text-slate-950' : 'font-medium text-slate-700'
-                          }`}
-                        >
-                          {m.direction === 'outbound' || m.direction === 'draft'
-                            ? `To: ${m.to_recipients?.[0]?.email || '(Draft)'}`
-                            : m.from_name || m.from_email}
-                        </span>
-                        <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                          {new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' })}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        {!m.is_read && <span className="w-1.5 h-1.5 rounded-full bg-[#0062E3] shrink-0" />}
-                        <p
-                          className={`text-xs truncate ${
-                            !m.is_read ? 'font-semibold text-slate-900' : 'text-slate-700'
-                          }`}
-                        >
-                          {m.subject || '(No Subject)'}
-                        </p>
-                      </div>
-
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{m.snippet}</p>
-
-                      {/* RECEIVED BY / MAILBOX IDENTITY BADGE + METADATA */}
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50/90 border border-blue-200/80 text-[#0062E3] text-[10px] font-mono"
-                          title={`Mailbox account: ${m.mailbox_email}`}
-                        >
-                          <Mail className="w-2.5 h-2.5" />
-                          <span>{m.mailbox_email}</span>
-                        </span>
-                        {m.has_attachments && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
-                            <Paperclip className="w-2.5 h-2.5" />
-                            <span>File</span>
-                          </span>
-                        )}
-                        {m.snoozed_until && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px]">
-                            <Clock className="w-2.5 h-2.5" />
-                            <span>Until {new Date(m.snoozed_until).toLocaleDateString()}</span>
-                          </span>
-                        )}
-                        {m.folder === 'sent' && (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
-                            {m.delivery_status}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </PanelCard>
-
-        {/* PANE 3: RIGHT EMAIL READING AREA */}
-        <PanelCard
-          className={`${
-            sidebarCollapsed ? 'lg:col-span-7 xl:col-span-7' : 'lg:col-span-5 xl:col-span-6'
-          } flex flex-col overflow-hidden bg-white`}
-        >
+        {/* PANE 2: FULL-WIDTH GMAIL CANVAS (LIST OR FULL CONVERSATION VIEW) */}
+        <PanelCard className="flex-1 min-w-0 flex flex-col overflow-hidden bg-white">
           {!activeMessageId ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-2">
-              <MailOpen className="w-10 h-10 text-slate-300" />
-              <p className="text-sm font-medium text-slate-600">Select a conversation to read</p>
-              <p className="text-xs max-w-sm">
-                View emails across all authorized KDR Softwares mailboxes ({mailboxes.map((m) => m.email).join(', ')}) or click Compose to send a new message.
-              </p>
-            </div>
+            <>
+              {/* List Toolbar: Filter Chips, Select All, Pagination */}
+              <div className="px-3.5 py-2.5 border-b border-slate-100 space-y-2 bg-slate-50/40">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={selectAllVisible}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 mr-1 font-medium"
+                      title="Select all visible messages"
+                    >
+                      <CheckSquare className="w-3.5 h-3.5" />
+                      <span>{selectedIds.length > 0 ? `${selectedIds.length} selected` : 'Select All'}</span>
+                    </button>
+                    {(['all', 'unread', 'starred', 'attachments'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          setFilterMode(m);
+                          setPage(1);
+                        }}
+                        className={`px-2.5 py-1 rounded-full capitalize font-medium transition-colors ${
+                          filterMode === m
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {m === 'attachments' ? 'Has Files' : m}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Pagination indicator & Prev/Next */}
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                    <span className="tabular-nums font-medium mr-1">
+                      {rangeStart}–{rangeEnd} of {totalCount}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="p-1.5 rounded-md hover:bg-slate-200/70 disabled:opacity-30"
+                      title="Newer messages"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="p-1.5 rounded-md hover:bg-slate-200/70 disabled:opacity-30"
+                      title="Older messages"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => refetchMessages()}
+                      className="p-1.5 rounded-md hover:bg-slate-200/70 text-slate-600"
+                      title="Refresh list"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${listLoading ? 'animate-spin text-[#0062E3]' : ''}`} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bulk Action Bar */}
+                {selectedIds.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'mark_read' })}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700"
+                    >
+                      Mark Read
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'mark_unread' })}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700"
+                    >
+                      Mark Unread
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'star' })}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700"
+                    >
+                      Star
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSnoozePreset(selectedIds, 4)}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700"
+                    >
+                      Snooze 4h
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'move_archive' })}
+                      className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700"
+                    >
+                      Archive
+                    </button>
+                    {(can('mail.delete') || can('mail.manage')) && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => bulkAction.mutate({ ids: selectedIds, action: 'move_spam' })}
+                          className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800"
+                        >
+                          Spam
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeFolder === 'trash') {
+                              setConfirmPermanentDeleteIds(selectedIds);
+                              return;
+                            }
+                            bulkAction.mutate({
+                              ids: selectedIds,
+                              action: 'move_trash',
+                            });
+                          }}
+                          className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700"
+                        >
+                          {activeFolder === 'trash' ? 'Delete Forever' : 'Delete'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Full-Width Scannable Gmail Row List */}
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+                {messages.length === 0 ? (
+                  <div className="py-16 px-6 text-center space-y-2.5">
+                    <Inbox className="w-9 h-9 text-slate-300 mx-auto" />
+                    <p className="text-sm font-medium text-slate-700">
+                      No messages in{' '}
+                      {activeCustomFolderId
+                        ? 'label'
+                        : activeFolder === 'all_inboxes'
+                        ? 'All Inboxes'
+                        : activeFolder}
+                    </p>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto">
+                      {searchQuery
+                        ? 'No messages matched your search query. Try clearing filters.'
+                        : 'Inbound and outbound emails synced from mail.kdrsoftwares.in appear here automatically.'}
+                    </p>
+                  </div>
+                ) : (
+                  messages.map((m) => {
+                    const checked = selectedIds.includes(m.id);
+                    const ts = m.received_at || m.sent_at || m.created_at;
+                    return (
+                      <div
+                        key={m.id}
+                        onClick={() => setActiveMessageId(m.id)}
+                        className={`group px-3.5 py-2.5 cursor-pointer flex items-center gap-3 transition-colors ${
+                          checked
+                            ? 'bg-blue-50/70'
+                            : !m.is_read
+                            ? 'bg-white hover:bg-slate-50/90'
+                            : 'bg-slate-50/35 hover:bg-slate-100/70'
+                        }`}
+                      >
+                        {/* Left Controls: Checkbox + Star */}
+                        <div
+                          className="flex items-center gap-2.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSelect(m.id)}
+                            className="rounded border-slate-300 text-[#0062E3] focus:ring-[#0062E3]"
+                            aria-label={`Select message ${m.subject}`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              bulkAction.mutate({ ids: [m.id], action: m.is_starred ? 'unstar' : 'star' })
+                            }
+                            className={m.is_starred ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}
+                            title={m.is_starred ? 'Starred' : 'Not starred'}
+                          >
+                            <Star className="w-4 h-4" fill={m.is_starred ? 'currentColor' : 'none'} />
+                          </button>
+                        </div>
+
+                        {/* Sender / Recipient */}
+                        <div className="w-36 sm:w-48 shrink-0 flex items-center gap-1.5 min-w-0">
+                          {!m.is_read && <span className="w-1.5 h-1.5 rounded-full bg-[#0062E3] shrink-0" />}
+                          <span
+                            className={`text-xs truncate ${
+                              !m.is_read ? 'font-bold text-slate-950' : 'font-medium text-slate-700'
+                            }`}
+                          >
+                            {m.direction === 'outbound' || m.direction === 'draft'
+                              ? `To: ${m.to_recipients?.[0]?.email || '(Draft)'}`
+                              : m.from_name || m.from_email}
+                          </span>
+                        </div>
+
+                        {/* Middle Subject + Snippet + Account Pill */}
+                        <div className="flex-1 min-w-0 flex items-center gap-2">
+                          <span
+                            className="hidden xl:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono shrink-0"
+                            title={`Mailbox account: ${m.mailbox_email}`}
+                          >
+                            {m.mailbox_email.split('@')[0]}
+                          </span>
+                          <div className="min-w-0 flex-1 truncate text-xs">
+                            <span className={!m.is_read ? 'font-semibold text-slate-900' : 'font-medium text-slate-800'}>
+                              {m.subject || '(No Subject)'}
+                            </span>
+                            {m.snippet && (
+                              <span className="text-slate-500 font-normal">
+                                {' '}
+                                — {m.snippet}
+                              </span>
+                            )}
+                          </div>
+                          {m.has_attachments && (
+                            <span
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] shrink-0"
+                              title="Has attachment"
+                            >
+                              <Paperclip className="w-3 h-3" />
+                            </span>
+                          )}
+                          {m.snoozed_until && (
+                            <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] shrink-0">
+                              <Clock className="w-2.5 h-2.5" />
+                              <span>{new Date(m.snoozed_until).toLocaleDateString()}</span>
+                            </span>
+                          )}
+                          {m.folder === 'sent' && m.delivery_status && (
+                            <span className="hidden sm:inline-flex text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                              {m.delivery_status}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Right Quick Actions (on hover) + Timestamp */}
+                        <div className="shrink-0 flex items-center justify-end gap-1 min-w-[78px]">
+                          <div
+                            className="hidden group-hover:flex items-center gap-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                bulkAction.mutate({
+                                  ids: [m.id],
+                                  action: m.is_read ? 'mark_unread' : 'mark_read',
+                                })
+                              }
+                              className="p-1 rounded hover:bg-slate-200 text-slate-600"
+                              title={m.is_read ? 'Mark unread' : 'Mark read'}
+                            >
+                              <MailOpen className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => bulkAction.mutate({ ids: [m.id], action: 'move_archive' })}
+                              className="p-1 rounded hover:bg-slate-200 text-slate-600"
+                              title="Archive"
+                            >
+                              <Archive className="w-3.5 h-3.5" />
+                            </button>
+                            {(can('mail.delete') || can('mail.manage')) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (activeFolder === 'trash') {
+                                    setConfirmPermanentDeleteIds([m.id]);
+                                    return;
+                                  }
+                                  bulkAction.mutate({ ids: [m.id], action: 'move_trash' });
+                                }}
+                                className="p-1 rounded hover:bg-rose-100 text-slate-600 hover:text-rose-600"
+                                title={activeFolder === 'trash' ? 'Delete Forever' : 'Move to Trash'}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          <span
+                            className={`text-[11px] tabular-nums whitespace-nowrap group-hover:hidden ${
+                              !m.is_read ? 'font-bold text-slate-900' : 'text-slate-500'
+                            }`}
+                          >
+                            {new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </>
           ) : detailLoading || !activeMessage ? (
-            <div className="p-6 text-xs text-slate-500">Loading email message...</div>
+            <div className="p-8 text-xs text-slate-500">
+              <button
+                type="button"
+                onClick={() => setActiveMessageId(null)}
+                className="inline-flex items-center gap-1.5 mb-4 px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to list</span>
+              </button>
+              <p>Loading email message...</p>
+            </div>
           ) : (
             <div className="flex-1 flex flex-col overflow-hidden">
-              {/* Reading Pane Top Action Toolbar */}
+              {/* Full-Width Gmail Reading Pane Top Toolbar */}
               <div className="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMessageId(null)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 mr-1"
+                    title="Back to message list"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back</span>
+                  </button>
                   {activeMessage.folder === 'drafts' && can('mail.send') ? (
                     <PanelButton
                       type="button"
@@ -1351,33 +1426,35 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                   >
                     <Archive className="w-4 h-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => bulkAction.mutate({ ids: [activeMessage.id], action: 'move_spam' })}
-                    className="p-1.5 rounded hover:bg-slate-200 text-slate-600"
-                    title="Report Spam"
-                  >
-                    <AlertOctagon className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        activeMessage.folder === 'trash' &&
-                        !window.confirm('Permanently delete this message? This cannot be undone.')
-                      ) {
-                        return;
-                      }
-                      bulkAction.mutate({
-                        ids: [activeMessage.id],
-                        action: activeMessage.folder === 'trash' ? 'delete_forever' : 'move_trash',
-                      });
-                    }}
-                    className="p-1.5 rounded hover:bg-rose-100 text-rose-600"
-                    title={activeMessage.folder === 'trash' ? 'Delete Permanently' : 'Move to Trash'}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {(can('mail.delete') || can('mail.manage')) && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => bulkAction.mutate({ ids: [activeMessage.id], action: 'move_spam' })}
+                        className="p-1.5 rounded hover:bg-slate-200 text-slate-600"
+                        title="Report Spam"
+                      >
+                        <AlertOctagon className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeMessage.folder === 'trash') {
+                            setConfirmPermanentDeleteIds([activeMessage.id]);
+                            return;
+                          }
+                          bulkAction.mutate({
+                            ids: [activeMessage.id],
+                            action: 'move_trash',
+                          });
+                        }}
+                        className="p-1.5 rounded hover:bg-rose-100 text-rose-600"
+                        title={activeMessage.folder === 'trash' ? 'Delete Permanently' : 'Move to Trash'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => window.print()}
@@ -1416,7 +1493,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
               </div>
 
               {/* Scrollable Body */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <div className="flex-1 overflow-y-auto p-6 space-y-4">
                 {/* Thread summary pills if conversation has prior replies */}
                 {activeMessage.thread_messages && activeMessage.thread_messages.length > 0 && (
                   <div className="space-y-1.5">
@@ -1445,7 +1522,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
 
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-bold text-slate-900">
+                    <h2 className="text-lg font-bold text-slate-900">
                       {activeMessage.subject || '(No Subject)'}
                     </h2>
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[#0062E3] text-[11px] font-mono">
@@ -1454,7 +1531,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                     </span>
                   </div>
 
-                  <div className="mt-2.5 p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
+                  <div className="mt-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-semibold text-slate-900">
@@ -1578,7 +1655,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                       title={`email-body-${activeMessage.id}`}
                       sandbox=""
                       srcDoc={renderHtmlDoc.srcDoc}
-                      className="w-full min-h-[320px] border border-slate-100 rounded-lg bg-white"
+                      className="w-full min-h-[380px] border border-slate-100 rounded-lg bg-white"
                     />
                   </div>
                 ) : (
@@ -1594,7 +1671,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                         </button>
                       </div>
                     )}
-                    <pre className="whitespace-pre-wrap font-sans text-xs text-slate-800 leading-relaxed bg-white p-3 border border-slate-100 rounded-lg">
+                    <pre className="whitespace-pre-wrap font-sans text-xs text-slate-800 leading-relaxed bg-white p-4 border border-slate-100 rounded-lg">
                       {activeMessage.body_text || '(Empty message body)'}
                     </pre>
                   </div>
@@ -1650,7 +1727,7 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => handleReply(activeMessage, false)}
-                      className="flex-1 text-left px-3.5 py-2 rounded-lg border border-slate-200 hover:border-[#0062E3] bg-slate-50/70 hover:bg-blue-50/40 text-xs text-slate-600 flex items-center justify-between transition-colors"
+                      className="flex-1 text-left px-3.5 py-2.5 rounded-lg border border-slate-200 hover:border-[#0062E3] bg-slate-50/70 hover:bg-blue-50/40 text-xs text-slate-600 flex items-center justify-between transition-colors"
                     >
                       <span className="inline-flex items-center gap-2">
                         <Reply className="w-3.5 h-3.5 text-[#0062E3]" />
@@ -1843,6 +1920,21 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
           </div>
         </div>
       )}
+
+      <KDRConfirmDialog
+        isOpen={Boolean(confirmPermanentDeleteIds)}
+        title="Permanently Delete Messages"
+        message={`Permanently delete ${confirmPermanentDeleteIds?.length || 0} message(s)? This action cannot be undone.`}
+        confirmLabel="Delete Permanently"
+        danger
+        loading={bulkAction.isPending}
+        onCancel={() => setConfirmPermanentDeleteIds(null)}
+        onConfirm={() => {
+          if (!confirmPermanentDeleteIds) return;
+          bulkAction.mutate({ ids: confirmPermanentDeleteIds, action: 'delete_forever' });
+          setConfirmPermanentDeleteIds(null);
+        }}
+      />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { PanelButton } from './Primitives';
 
@@ -11,16 +11,17 @@ interface BaseFieldProps {
 
 export const KDRInput: React.FC<
   React.InputHTMLAttributes<HTMLInputElement> & BaseFieldProps
-> = ({ label, description, error, required, className = '', ...props }) => (
+> = ({ label, description, error, required, className = '', id, ...props }) => (
   <div className="space-y-1">
     {label && (
-      <label className="block text-[11px] font-medium text-slate-700">
+      <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
         {label} {required && <span className="text-rose-600">*</span>}
       </label>
     )}
     <input
+      id={id}
       {...props}
-      className={`w-full px-3 py-1.5 rounded-md border bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
+      className={`w-full h-9 px-3 rounded-md border bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
         error
           ? 'border-rose-300 focus:ring-rose-100'
           : 'border-slate-200 focus:border-[#0062E3] focus:ring-blue-100'
@@ -33,14 +34,15 @@ export const KDRInput: React.FC<
 
 export const KDRTextarea: React.FC<
   React.TextareaHTMLAttributes<HTMLTextAreaElement> & BaseFieldProps
-> = ({ label, description, error, required, className = '', ...props }) => (
+> = ({ label, description, error, required, className = '', id, ...props }) => (
   <div className="space-y-1">
     {label && (
-      <label className="block text-[11px] font-medium text-slate-700">
+      <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
         {label} {required && <span className="text-rose-600">*</span>}
       </label>
     )}
     <textarea
+      id={id}
       {...props}
       className={`w-full px-3 py-2 rounded-md border bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
         error
@@ -55,20 +57,21 @@ export const KDRTextarea: React.FC<
 
 export const KDRSelect: React.FC<
   React.SelectHTMLAttributes<HTMLSelectElement> & BaseFieldProps
-> = ({ label, description, error, required, className = '', children, ...props }) => (
+> = ({ label, description, error, required, className = '', children, id, ...props }) => (
   <div className="space-y-1">
     {label && (
-      <label className="block text-[11px] font-medium text-slate-700">
+      <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
         {label} {required && <span className="text-rose-600">*</span>}
       </label>
     )}
     <select
+      id={id}
       {...props}
-      className={`w-full px-2.5 py-1.5 rounded-md border bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 transition-colors ${
+      className={`w-full h-9 px-2.5 rounded-md border bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 transition-colors ${
         error
           ? 'border-rose-300 focus:ring-rose-100'
           : 'border-slate-200 focus:border-[#0062E3] focus:ring-blue-100'
-      } ${className}`}
+      } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
     >
       {children}
     </select>
@@ -117,21 +120,47 @@ export const KDRModal: React.FC<{
   footer?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ isOpen, onClose, title, subtitle, maxWidth = 'max-w-2xl', footer, children }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
-      <div className={`w-full ${maxWidth} bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden`}>
-        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-            {subtitle && <p className="text-[11px] text-slate-500">{subtitle}</p>}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={`w-full ${maxWidth} bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-900 truncate">{title}</h3>
+            {subtitle && <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-800 hover:bg-slate-100 shrink-0"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
-        {footer && <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">{footer}</div>}
+        {footer && (
+          <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -143,9 +172,19 @@ export const KDRConfirmDialog: React.FC<{
   message: string;
   confirmLabel?: string;
   danger?: boolean;
+  loading?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
-}> = ({ isOpen, title, message, confirmLabel = 'Confirm', danger = false, onCancel, onConfirm }) => (
+}> = ({
+  isOpen,
+  title,
+  message,
+  confirmLabel = 'Confirm',
+  danger = false,
+  loading = false,
+  onCancel,
+  onConfirm,
+}) => (
   <KDRModal
     isOpen={isOpen}
     onClose={onCancel}
@@ -153,10 +192,16 @@ export const KDRConfirmDialog: React.FC<{
     maxWidth="max-w-md"
     footer={
       <>
-        <PanelButton type="button" variant="secondary" size="sm" onClick={onCancel}>
+        <PanelButton type="button" variant="secondary" size="sm" disabled={loading} onClick={onCancel}>
           Cancel
         </PanelButton>
-        <PanelButton type="button" variant={danger ? 'danger' : 'primary'} size="sm" onClick={onConfirm}>
+        <PanelButton
+          type="button"
+          variant={danger ? 'danger' : 'primary'}
+          size="sm"
+          loading={loading}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </PanelButton>
       </>
@@ -164,12 +209,4 @@ export const KDRConfirmDialog: React.FC<{
   >
     <p className="text-xs text-slate-600 leading-relaxed">{message}</p>
   </KDRModal>
-);
-
-export const KDRSkeleton: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
-  <div className="space-y-2.5 animate-pulse">
-    {Array.from({ length: rows }).map((_, i) => (
-      <div key={i} className="h-9 rounded-md bg-slate-100" />
-    ))}
-  </div>
 );

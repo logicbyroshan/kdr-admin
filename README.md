@@ -30,7 +30,7 @@ See [`documentation/ARCHITECTURE.md`](./documentation/ARCHITECTURE.md), [`docume
 - `backend/` — Django 5 + DRF API, migrations, media storage, and 45-test regression suite
 - `deploy/` — Hardened Ubuntu VPS release receiver & 104-check security suite
 - `infrastructure/` — Production Nginx (`kdr-admin.conf`), Docker, and deployment references
-- `documentation/` & `docs/` — Cross-project architecture, API, KM, CI/CD, and rollback manuals
+- `documentation/` — Architecture, standalone deployment, and migration reference
 - `.github/workflows/ci.yml` — Backend (`backend-ci`), Admin (`admin-ci`), and Receiver (`receiver-ci`) pipelines
 - `.agents/` — Workspace GRAVITAS discipline & hooks
 

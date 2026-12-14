@@ -20,7 +20,7 @@ import {
   Tag,
   User,
 } from 'lucide-react';
-import { KMArticle } from './types';
+import { KMArticle, KMRevision } from './types';
 import { PanelButton, PanelCard, StatusBadge } from '../../components/ui/Primitives';
 
 let mermaidInitialized = false;
@@ -33,8 +33,8 @@ interface KMReaderProps {
   onVerify: (days: number) => void;
   onToggleFavorite: () => void;
   onSelectRelated: (slug: string) => void;
-  onRestoreRevision: (revId: number) => void;
-  onCompareRevisions: (v1: number, v2: number) => void;
+  onRestoreRevision: (revId: number) => void | Promise<void>;
+  onCompareRevisions: (v1: number, v2: number) => void | Promise<{ v1: KMRevision; v2: KMRevision } | void>;
 }
 
 export const KMReader: React.FC<KMReaderProps> = ({
@@ -54,6 +54,7 @@ export const KMReader: React.FC<KMReaderProps> = ({
   const [showVerifyModal, setShowVerifyModal] = useState(false);
   const [selectedV1, setSelectedV1] = useState<number | null>(null);
   const [selectedV2, setSelectedV2] = useState<number | null>(null);
+  const [compareData, setCompareData] = useState<{ v1: KMRevision; v2: KMRevision } | null>(null);
 
   const contentToRender = article.published_content || article.draft_content || '';
 
@@ -453,12 +454,50 @@ export const KMReader: React.FC<KMReaderProps> = ({
                   <PanelButton
                     variant="primary"
                     size="sm"
-                    onClick={() => onCompareRevisions(selectedV1, selectedV2)}
+                    onClick={async () => {
+                      const res = await onCompareRevisions(selectedV1, selectedV2);
+                      if (res) setCompareData(res);
+                    }}
                   >
                     Compare v{selectedV1} vs v{selectedV2}
                   </PanelButton>
                 )}
               </div>
+
+              {compareData && (
+                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-900">
+                      Diff Comparison: v{compareData.v1.version} vs v{compareData.v2.version}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCompareData(null)}
+                      className="text-[11px] text-[#0062E3] hover:underline"
+                    >
+                      Close Comparison
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="bg-white p-3 rounded border border-slate-200 space-y-1">
+                      <div className="text-[11px] font-mono font-semibold text-slate-700">
+                        v{compareData.v1.version} — {compareData.v1.title}
+                      </div>
+                      <pre className="text-[11px] font-mono whitespace-pre-wrap text-slate-600 max-h-64 overflow-y-auto">
+                        {compareData.v1.content}
+                      </pre>
+                    </div>
+                    <div className="bg-white p-3 rounded border border-slate-200 space-y-1">
+                      <div className="text-[11px] font-mono font-semibold text-[#0062E3]">
+                        v{compareData.v2.version} — {compareData.v2.title}
+                      </div>
+                      <pre className="text-[11px] font-mono whitespace-pre-wrap text-slate-600 max-h-64 overflow-y-auto">
+                        {compareData.v2.content}
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
                 {(article.revisions || []).map((rev) => (
@@ -534,7 +573,7 @@ export const KMReader: React.FC<KMReaderProps> = ({
                       {article.outgoing_relationships.map((rel) => (
                         <div
                           key={rel.id}
-                          onClick={() => rel.target_slug && onSelectRelated(rel.target_slug)}
+                          onClick={() => rel.source_slug && onSelectRelated(rel.source_slug)}
                           className="p-3 bg-white rounded border border-slate-200 hover:border-blue-400 cursor-pointer transition-all space-y-1"
                         >
                           <div className="flex items-center justify-between text-xs">
@@ -560,7 +599,7 @@ export const KMReader: React.FC<KMReaderProps> = ({
                       {article.incoming_relationships.map((rel) => (
                         <div
                           key={rel.id}
-                          onClick={() => rel.target_slug && onSelectRelated(rel.target_slug)}
+                          onClick={() => rel.source_slug && onSelectRelated(rel.source_slug)}
                           className="p-3 bg-white rounded border border-slate-200 hover:border-blue-400 cursor-pointer transition-all space-y-1"
                         >
                           <div className="flex items-center justify-between text-xs">
@@ -711,7 +750,7 @@ const MermaidDiagram: React.FC<{ code: string }> = ({ code }) => {
           mermaid.initialize({
             startOnLoad: false,
             theme: 'neutral',
-            securityLevel: 'loose',
+            securityLevel: 'strict',
             fontFamily: '"Space Grotesk", system-ui, sans-serif',
           });
           mermaidInitialized = true;

@@ -121,7 +121,7 @@ cat > "${MOCKBIN}/systemctl" <<EOF
 #!/usr/bin/env bash
 cmd="\${1:-}"
 unit_mode="\$(cat "${MOCK_STATE}/unit_mode")"
-gunicorn_bin="\$(cat "${MOCK_STATE}/gunicorn_bin" 2>/dev/null || echo "/projects/apps/kdr/backend/.venv/bin/gunicorn")"
+gunicorn_bin="\$(cat "${MOCK_STATE}/gunicorn_bin" 2>/dev/null || echo "/var/www/kdr/backend/.venv/bin/gunicorn")"
 dropin_file="\$(cat "${MOCK_STATE}/dropin_path" 2>/dev/null || echo "")"
 
 case "\$cmd" in
@@ -173,8 +173,8 @@ Description=KDR Backend With Chdir Flag
 
 [Service]
 Type=simple
-WorkingDirectory=/projects/apps/kdr/backend/releases/20260101-111111111111
-ExecStart=\${gunicorn_bin} --workers 6 --timeout 120 --bind 127.0.0.1:8015 --chdir /projects/apps/kdr/backend/releases/20260101-111111111111 kdr_backend.wsgi:application
+WorkingDirectory=/var/www/kdr/backend/releases/20260101-111111111111
+ExecStart=\${gunicorn_bin} --workers 6 --timeout 120 --bind 127.0.0.1:8000 --chdir /var/www/kdr/backend/releases/20260101-111111111111 kdr_backend.wsgi:application
 UNIT
         ;;
       *)
@@ -185,7 +185,7 @@ Description=KDR Backend Custom Production Unit
 
 [Service]
 Type=simple
-ExecStart=\${gunicorn_bin} --workers 5 --worker-class gthread --threads 4 --timeout 90 --graceful-timeout 30 --max-requests 1000 --access-logfile /var/log/kdr/access.log --bind 127.0.0.1:8015 kdr_backend.wsgi:application
+ExecStart=\${gunicorn_bin} --workers 5 --worker-class gthread --threads 4 --timeout 90 --graceful-timeout 30 --max-requests 1000 --access-logfile /var/log/kdr/access.log --bind 127.0.0.1:8000 kdr_backend.wsgi:application
 UNIT
         ;;
     esac
@@ -225,8 +225,8 @@ UNIT
     exit 0
     ;;
   show)
-    echo "WorkingDirectory=/projects/apps/kdr/backend/releases/prev"
-    echo "ExecStart={ path=/projects/apps/kdr/backend/.venv/bin/gunicorn ; argv[]=/projects/apps/kdr/backend/.venv/bin/gunicorn --workers 5 --bind 127.0.0.1:8015 ; }"
+    echo "WorkingDirectory=/var/www/kdr/backend/releases/prev"
+    echo "ExecStart={ path=/var/www/kdr/backend/.venv/bin/gunicorn ; argv[]=/var/www/kdr/backend/.venv/bin/gunicorn --workers 5 --bind 127.0.0.1:8000 ; }"
     echo "ActiveState=active"
     exit 0
     ;;
@@ -265,7 +265,7 @@ if [[ "\$(cat "${MOCK_STATE}/fail_dropin_mv_once")" == "1" && "\$args" == *"rele
   echo "Mock drop-in mv installation error" >&2
   exit 1
 fi
-if [[ "\$(cat "${MOCK_STATE}/fail_mv_frontend_once")" == "1" && "\$args" == *"/frontend/dist" ]]; then
+if [[ "\$(cat "${MOCK_STATE}/fail_mv_frontend_once")" == "1" && "\$args" == *"/kdr-admin/dist" ]]; then
   echo "0" > "${MOCK_STATE}/fail_mv_frontend_once"
   echo "Mock frontend symlink mv error" >&2
   exit 1
@@ -279,7 +279,7 @@ args="\$*"
 dropin_file="\$(cat "${MOCK_STATE}/dropin_path" 2>/dev/null || echo "")"
 bad_rel="\$(cat "${MOCK_STATE}/bad_release_id" 2>/dev/null || true)"
 
-if [[ "\$args" == *":8015/api/v1/health/"* ]]; then
+if [[ "\$args" == *":8000/api/v1/health/"* ]]; then
   if [[ "\$(cat "${MOCK_STATE}/fail_health")" == "1" ]]; then
     exit 22
   fi
@@ -291,7 +291,7 @@ if [[ "\$args" == *":8015/api/v1/health/"* ]]; then
   echo '{"status":"ok"}'
   exit 0
 fi
-if [[ "\$args" == *":8015/api/v1/products/"* ]]; then
+if [[ "\$args" == *":8000/api/v1/products/"* ]]; then
   echo '[]'
   exit 0
 fi
@@ -374,12 +374,10 @@ SHA="0f77945c3c7c9c0689fc761c4677c56105b6b4a4"
 
 SRC_BE="${SANDBOX}/src_be"
 SRC_FE="${SANDBOX}/src_fe"
-mkdir -p "${SRC_BE}/kdr_backend" "${SRC_FE}/assets" "${SRC_FE}/products/cardflow"
+mkdir -p "${SRC_BE}/kdr_backend" "${SRC_FE}/assets"
 touch "${SRC_BE}/manage.py" "${SRC_BE}/requirements.txt" \
       "${SRC_BE}/kdr_backend/settings.py" "${SRC_BE}/kdr_backend/wsgi.py" "${SRC_BE}/kdr_backend/urls.py"
-touch "${SRC_FE}/index.html" "${SRC_FE}/robots.txt" "${SRC_FE}/sitemap.xml" \
-      "${SRC_FE}/llms.txt" "${SRC_FE}/llms-full.txt" "${SRC_FE}/assets/app.js" \
-      "${SRC_FE}/products/cardflow/index.html"
+touch "${SRC_FE}/index.html" "${SRC_FE}/robots.txt" "${SRC_FE}/logo-sm.webp" "${SRC_FE}/assets/app.js"
 
 build_valid_stage() {
   local target_dir="$1"
@@ -484,7 +482,7 @@ STATE="${SANDBOX}/live_state"
 INCOMING="${SANDBOX}/live_incoming"
 DROPIN="${SANDBOX}/live_systemd/release.conf"
 mkdir -p "${APP}/backend/.venv/bin" "${APP}/backend/shared/media" \
-         "${APP}/backend/releases/prev-0" "${APP}/frontend/releases/prev-0" \
+         "${APP}/backend/releases/prev-0" "${APP}/kdr-admin/releases/prev-0" \
          "${STATE}" "${INCOMING}" "$(dirname "$DROPIN")"
 
 echo "${APP}/backend/.venv/bin/gunicorn" > "${MOCK_STATE}/gunicorn_bin"
@@ -496,9 +494,9 @@ cat > "$DROPIN" <<EOF
 [Service]
 WorkingDirectory=${APP}/backend/releases/prev-0
 EOF
-touch "${APP}/backend/releases/prev-0/.prev_marker" "${APP}/frontend/releases/prev-0/.prev_marker"
+touch "${APP}/backend/releases/prev-0/.prev_marker" "${APP}/kdr-admin/releases/prev-0/.prev_marker"
 ln -sfn "${APP}/backend/releases/prev-0" "${APP}/backend/current"
-ln -sfn "${APP}/frontend/releases/prev-0" "${APP}/frontend/dist"
+ln -sfn "${APP}/kdr-admin/releases/prev-0" "${APP}/kdr-admin/dist"
 
 cat > "${APP}/backend/.venv/bin/python" <<EOF
 #!/usr/bin/env bash
@@ -572,7 +570,7 @@ ln -sfn "${APP}/backend/releases/prev-0" "${APP}/backend/current"
 echo "1" > "${MOCK_STATE}/pending_migrations"
 assert_fail "Pending migrations stop deployment before activation" deploy_cmd "$REL_ID" --sha "$SHA"
 assert_ok "Pending migration block kept previous release live" test -f "${APP}/backend/current/.prev_marker"
-rm -rf "${APP}/backend/releases/${REL_ID}" "${APP}/frontend/releases/${REL_ID}" "${STATE}/backup-${REL_ID}" "${STATE}/baseline_execstart"
+rm -rf "${APP}/backend/releases/${REL_ID}" "${APP}/kdr-admin/releases/${REL_ID}" "${STATE}/backup-${REL_ID}" "${STATE}/baseline_execstart"
 echo "0" > "${MOCK_STATE}/pending_migrations"
 
 echo "=== Test 5: Preserved Gunicorn configuration & systemd-analyze validation ==="
@@ -590,7 +588,7 @@ chmod 0600 "${APP}/backend/.env"
 echo "1" > "${MOCK_STATE}/fail_systemd_analyze"
 assert_fail "systemd-analyze verify failure aborts before live mutation" deploy_cmd "$REL_ID" --sha "$SHA"
 assert_ok "systemd-analyze rejection did not switch backend/current" test -f "${APP}/backend/current/.prev_marker"
-rm -rf "${APP}/backend/releases/${REL_ID}" "${APP}/frontend/releases/${REL_ID}" "${STATE}/backup-${REL_ID}"
+rm -rf "${APP}/backend/releases/${REL_ID}" "${APP}/kdr-admin/releases/${REL_ID}" "${STATE}/backup-${REL_ID}"
 echo "0" > "${MOCK_STATE}/fail_systemd_analyze"
 
 # Full deploy verifying custom Gunicorn flags + TOCTOU tamper immunity
@@ -612,7 +610,7 @@ assert_ok "Live backend current updated to release 1" test -f "${APP}/backend/re
 assert_ok "Production .env symlinked without widening permissions" test -L "${APP}/backend/releases/${REL_ID}/.env"
 assert_ok "Baseline ExecStart captured for fallback recovery" test -s "${STATE}/baseline_execstart"
 assert_ok "Generated drop-in preserves --worker-class gthread --threads 4 --timeout 90 --max-requests 1000 --access-logfile" \
-  grep -q -- "--workers 5 --worker-class gthread --threads 4 --timeout 90 --graceful-timeout 30 --max-requests 1000 --access-logfile /var/log/kdr/access.log --bind 127.0.0.1:8015 kdr_backend.wsgi:application" "$DROPIN"
+  grep -q -- "--workers 5 --worker-class gthread --threads 4 --timeout 90 --graceful-timeout 30 --max-requests 1000 --access-logfile /var/log/kdr/access.log --bind 127.0.0.1:8000 kdr_backend.wsgi:application" "$DROPIN"
 
 # Test --chdir legacy rewriting while keeping all flags
 REL_CHDIR="20261120-222222222222"
@@ -623,7 +621,7 @@ build_valid_stage "${INCOMING}/${REL_CHDIR}" "$REL_CHDIR" "$SHA_CHDIR"
 assert_ok "Unit with --chdir updates --chdir path cleanly while keeping --workers 6 --timeout 120" \
   deploy_cmd "$REL_CHDIR" --sha "$SHA_CHDIR"
 assert_ok "Verified rewritten --chdir and preserved flags in drop-in" \
-  bash -c 'grep -q -- "--workers 6 --timeout 120 --bind 127.0.0.1:8015 --chdir" "$1" && grep -q -- "$2" "$1"' _ "$DROPIN" "$REL_CHDIR"
+  bash -c 'grep -q -- "--workers 6 --timeout 120 --bind 127.0.0.1:8000 --chdir" "$1" && grep -q -- "$2" "$1"' _ "$DROPIN" "$REL_CHDIR"
 echo "" > "${MOCK_STATE}/unit_mode"
 rm -f "${STATE}/baseline_execstart"
 
@@ -633,7 +631,7 @@ assert_restored_to_baseline() {
   local label="$1"
   local failed_rel="$2"
   assert_ok "${label}: backend/current restored to ${REL_CHDIR}" test "$(readlink -f "${APP}/backend/current")" = "$(readlink -f "${APP}/backend/releases/${REL_CHDIR}")"
-  assert_ok "${label}: frontend/dist restored to ${REL_CHDIR}" test "$(readlink -f "${APP}/frontend/dist")" = "$(readlink -f "${APP}/frontend/releases/${REL_CHDIR}")"
+  assert_ok "${label}: kdr-admin/dist restored to ${REL_CHDIR}" test "$(readlink -f "${APP}/kdr-admin/dist")" = "$(readlink -f "${APP}/kdr-admin/releases/${REL_CHDIR}")"
   assert_ok "${label}: drop-in restored to ${REL_CHDIR}" grep -q "$REL_CHDIR" "$DROPIN"
   assert_ok "${label}: backup dir preserved" test -d "${STATE}/backup-${failed_rel}"
 }

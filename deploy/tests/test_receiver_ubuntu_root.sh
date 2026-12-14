@@ -2,7 +2,7 @@
 # Native Ubuntu 22.04 root-level security & preflight verification for KDR receiver scripts.
 # Must be run as root on Ubuntu 22.04 (used in GitHub Actions CI and pre-install VPS audit).
 #
-# Does NOT mutate /projects/apps/kdr, production .env, production systemd services, or /etc/sudoers.d/kdr-deploy.
+# Does NOT mutate /var/www/kdr, production .env, production systemd services, or /etc/sudoers.d/kdr-deploy.
 # Uses a temporary unprivileged CI account and /etc/sudoers.d/kdr-ci-verify (removed on EXIT)
 # to exercise real kernel O_NOFOLLOW/fstat/fchown, real visudo -cf, real sudo argument enforcement,
 # real GNU tar, and real systemd-analyze verify.
@@ -167,12 +167,10 @@ chmod 0700 "${TR_ROOT}"
 
 SRC_BE="${WORK}/src_be"
 SRC_FE="${WORK}/src_fe"
-mkdir -p "${SRC_BE}/kdr_backend" "${SRC_FE}/assets" "${SRC_FE}/products/cardflow"
+mkdir -p "${SRC_BE}/kdr_backend" "${SRC_FE}/assets"
 touch "${SRC_BE}/manage.py" "${SRC_BE}/requirements.txt" \
       "${SRC_BE}/kdr_backend/settings.py" "${SRC_BE}/kdr_backend/wsgi.py" "${SRC_BE}/kdr_backend/urls.py"
-touch "${SRC_FE}/index.html" "${SRC_FE}/robots.txt" "${SRC_FE}/sitemap.xml" \
-      "${SRC_FE}/llms.txt" "${SRC_FE}/llms-full.txt" "${SRC_FE}/assets/app.js" \
-      "${SRC_FE}/products/cardflow/index.html"
+touch "${SRC_FE}/index.html" "${SRC_FE}/robots.txt" "${SRC_FE}/logo-sm.webp" "${SRC_FE}/assets/app.js"
 
 tar -czf "${IN_ROOT}/${VALID_REL}/backend-${VALID_REL}.tar.gz" -C "$SRC_BE" .
 tar -czf "${IN_ROOT}/${VALID_REL}/frontend-${VALID_REL}.tar.gz" -C "$SRC_FE" .
@@ -319,14 +317,14 @@ Description=KDR Backend Verification Unit
 [Service]
 Type=simple
 WorkingDirectory=${WORK}/mock_rel
-ExecStart=${WORK}/mock_gunicorn --workers 4 --bind 127.0.0.1:8015 kdr_backend.wsgi:application
+ExecStart=${WORK}/mock_gunicorn --workers 4 --bind 127.0.0.1:8000 kdr_backend.wsgi:application
 EOF
 
 cat > "${UNIT_DIR}/kdr-backend.service.d/release.conf" <<EOF
 [Service]
 WorkingDirectory=${WORK}/mock_rel
 ExecStart=
-ExecStart=${WORK}/mock_gunicorn --workers 4 --bind 127.0.0.1:8015 kdr_backend.wsgi:application
+ExecStart=${WORK}/mock_gunicorn --workers 4 --bind 127.0.0.1:8000 kdr_backend.wsgi:application
 EOF
 
 assert_ok "Native systemd-analyze verify passes on valid generated service + drop-in without unit diagnostics" \

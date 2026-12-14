@@ -199,23 +199,45 @@ class CMSWorkflowAndSecurityTests(TestCase):
         self.assertIn('https://kdrsoftwares.in/blog/business-school-website-development-india-guide/', content)
 
     def test_email_template_panel_crud_and_audit(self):
-        # Create template
+        # Create template (verifies body_html XSS sanitization)
         create_res = self.auth_client.post(
             '/api/v1/panel/email-templates/',
             {
                 'template_key': 'test_welcome_msg',
                 'name': 'Welcome Notification',
+                'template_type': 'enquiry_ack',
                 'subject': 'Welcome to KDR, {{full_name}}',
-                'body_html': '<p>Hello {{full_name}}, thank you for contacting KDR Softwares.</p>',
+                'body_html': '<p>Hello {{full_name}}, thank you for contacting KDR Softwares.</p><script>alert(1)</script><svg onload="xss()"></svg>',
                 'body_text': 'Hello {{full_name}}, thank you for contacting KDR Softwares.',
-                'available_variables': '{{full_name}}, {{email}}',
-                'category': 'transactional',
                 'is_active': True,
             },
             format='json',
         )
         self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn('<script', create_res.data['body_html'])
+        self.assertNotIn('onload=', create_res.data['body_html'])
         tmpl_id = create_res.data['id']
+
+        # Mail Admin can manage templates; Viewer can only read
+        mail_admin = User.objects.create_user(username='mail_mgr', email='mailmgr@kdrsoftwares.in', password='Str0ng!Password#8')
+        AdminProfile.objects.create(user=mail_admin, role=AdminProfile.ROLE_MAIL_ADMIN)
+        mail_client = APIClient()
+        mail_client.force_authenticate(user=mail_admin)
+        self.assertEqual(mail_client.get('/api/v1/panel/email-templates/').status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            mail_client.patch(f'/api/v1/panel/email-templates/{tmpl_id}/', {'name': 'Mail Admin Updated'}, format='json').status_code,
+            status.HTTP_200_OK,
+        )
+
+        viewer = User.objects.create_user(username='tpl_viewer', email='viewer@kdrsoftwares.in', password='Str0ng!Password#7')
+        AdminProfile.objects.create(user=viewer, role=AdminProfile.ROLE_VIEWER)
+        viewer_client = APIClient()
+        viewer_client.force_authenticate(user=viewer)
+        self.assertEqual(viewer_client.get('/api/v1/panel/email-templates/').status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            viewer_client.patch(f'/api/v1/panel/email-templates/{tmpl_id}/', {'name': 'Blocked'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
 
         # Update template
         patch_res = self.auth_client.patch(
@@ -273,5 +295,20 @@ class CMSWorkflowAndSecurityTests(TestCase):
         self.assertEqual(export_res.status_code, status.HTTP_200_OK)
         self.assertEqual(export_res['Content-Type'], 'text/csv')
         self.assertIn('Aarav Sharma', export_res.content.decode('utf-8'))
+
+    def test_site_settings_draft_and_publish_workflow(self):
+        patch_res = self.auth_client.patch(
+            '/api/v1/panel/site-settings/',
+            {'draft_payload': {'company_name': 'KDR Softwares Private Limited', 'general_email': 'hello@kdrsoftwares.in'}},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(patch_res.data['draft_payload'])
+
+        pub_res = self.auth_client.post('/api/v1/panel/site-settings/', {}, format='json')
+        self.assertEqual(pub_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(pub_res.data['company_name'], 'KDR Softwares Private Limited')
+        self.assertEqual(pub_res.data['general_email'], 'hello@kdrsoftwares.in')
+        self.assertIsNone(pub_res.data['draft_payload'])
 
 

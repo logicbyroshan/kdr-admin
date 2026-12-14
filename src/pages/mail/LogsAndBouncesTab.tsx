@@ -1,25 +1,19 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, Plus, RefreshCw, Search, ShieldBan, Trash2 } from 'lucide-react';
+import { Activity, Play, Plus, RefreshCw, Search, ShieldBan, Trash2 } from 'lucide-react';
 import { panelApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { PanelButton, PanelCard } from '../../components/ui/Primitives';
+import { KDRConfirmDialog, KDRInput, KDRSelect } from '../../components/ui/FormControls';
+import { EmptyState, PanelButton, PanelCard, StatusBadge } from '../../components/ui/Primitives';
 import type { MailDeliveryLog, MailSuppression } from './types';
 
 interface LogsAndBouncesTabProps {
   onNotify: (msg: string) => void;
 }
 
-const STATUS_STYLE: Record<string, string> = {
-  delivered: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  accepted_by_smtp: 'bg-blue-50 text-[#0062E3] border-blue-200',
-  received: 'bg-teal-50 text-teal-700 border-teal-200',
-  queued: 'bg-slate-100 text-slate-700 border-slate-200',
-  sending: 'bg-slate-100 text-slate-700 border-slate-200',
-  deferred: 'bg-amber-50 text-amber-800 border-amber-200',
-  bounced: 'bg-rose-50 text-rose-700 border-rose-200',
-  failed: 'bg-rose-50 text-rose-700 border-rose-200',
-  suppressed: 'bg-purple-50 text-purple-700 border-purple-200',
+const formatErr = (err: unknown, label: string) => {
+  const e = err as { response?: { data?: unknown }; message?: string };
+  return `Error (${label}): ${e.response?.data ? JSON.stringify(e.response.data) : e.message}`;
 };
 
 export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }) => {
@@ -33,6 +27,7 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
 
   const [newSuppressEmail, setNewSuppressEmail] = useState('');
   const [newSuppressReason, setNewSuppressReason] = useState<MailSuppression['reason']>('manual_block');
+  const [confirmDeleteSupp, setConfirmDeleteSupp] = useState<MailSuppression | null>(null);
 
   const { data: logs = [], isFetching: logsLoading, refetch: refetchLogs } = useQuery({
     queryKey: ['panel-mail-logs', search, statusFilter, directionFilter],
@@ -56,8 +51,9 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
     mutationFn: async (logId: number) => (await panelApi.post(`/mail/logs/${logId}/retry/`)).data,
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['panel-mail-logs'] });
-      onNotify(res.sent ? `Retry accepted by SMTP: ${res.smtp_response}` : `Retry error: ${res.error}`);
+      onNotify(res.sent ? `Retry accepted by SMTP: ${res.smtp_response}` : `Error: Retry failed (${res.error})`);
     },
+    onError: (err) => onNotify(formatErr(err, 'Retry dispatch')),
   });
 
   const processQueueMutation = useMutation({
@@ -67,6 +63,7 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
       qc.invalidateQueries({ queryKey: ['panel-mail-dashboard'] });
       onNotify(`Queue run complete: ${res.scheduled_dispatched} scheduled sent, ${res.retries_attempted} retried.`);
     },
+    onError: (err) => onNotify(formatErr(err, 'Process queue')),
   });
 
   const addSuppressionMutation = useMutation({
@@ -84,17 +81,30 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
       qc.invalidateQueries({ queryKey: ['panel-mail-dashboard'] });
       onNotify('Address added to suppression list.');
     },
+    onError: (err) => onNotify(formatErr(err, 'Add suppression')),
   });
 
   const toggleSuppression = useMutation({
     mutationFn: async (item: MailSuppression) =>
       (await panelApi.patch(`/mail/suppressions/${item.id}/`, { is_active: !item.is_active })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['panel-mail-suppressions'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['panel-mail-suppressions'] });
+      onNotify('Suppression state updated.');
+    },
+    onError: (err) => onNotify(formatErr(err, 'Update suppression')),
   });
 
   const deleteSuppression = useMutation({
     mutationFn: async (id: number) => panelApi.delete(`/mail/suppressions/${id}/`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['panel-mail-suppressions'] }),
+    onSuccess: () => {
+      setConfirmDeleteSupp(null);
+      qc.invalidateQueries({ queryKey: ['panel-mail-suppressions'] });
+      onNotify('Suppression rule removed.');
+    },
+    onError: (err) => {
+      setConfirmDeleteSupp(null);
+      onNotify(formatErr(err, 'Delete suppression'));
+    },
   });
 
   return (
@@ -104,7 +114,7 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
           <button
             type="button"
             onClick={() => setSubView('logs')}
-            className={`px-3 py-1.5 rounded-md font-medium ${
+            className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
               subView === 'logs' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -113,7 +123,7 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
           <button
             type="button"
             onClick={() => setSubView('suppressions')}
-            className={`px-3 py-1.5 rounded-md font-medium ${
+            className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
               subView === 'suppressions' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -126,11 +136,10 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
             type="button"
             variant="secondary"
             size="sm"
+            loading={processQueueMutation.isPending}
             onClick={() => processQueueMutation.mutate()}
-            disabled={processQueueMutation.isPending}
           >
-            <Play className="w-3.5 h-3.5" />
-            <span>Process Due / Retry Queue</span>
+            <Play className="w-3.5 h-3.5" /> Process Due / Retry Queue
           </PanelButton>
         )}
       </div>
@@ -138,141 +147,138 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
       {subView === 'logs' ? (
         <PanelCard className="overflow-hidden">
           <div className="p-3 border-b border-slate-100 flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter by sender, recipient, subject..."
-                className="w-full pl-8 pr-3 py-1.5 rounded border border-slate-200 text-xs"
+                className="w-full h-9 pl-8 pr-3 rounded-md border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#0062E3]/20 focus:border-[#0062E3]"
               />
             </div>
-            <select
-              value={directionFilter}
-              onChange={(e) => setDirectionFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-slate-200 text-xs bg-white"
-            >
-              <option value="">All Directions</option>
-              <option value="outbound">Outbound</option>
-              <option value="inbound">Inbound</option>
-              <option value="automation">Automation (Enquiry)</option>
-              <option value="bounce">Bounce DSN</option>
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-2.5 py-1.5 rounded border border-slate-200 text-xs bg-white"
-            >
-              <option value="">All Statuses</option>
-              <option value="accepted_by_smtp">Accepted by SMTP</option>
-              <option value="delivered">Delivered</option>
-              <option value="received">Received</option>
-              <option value="deferred">Deferred</option>
-              <option value="bounced">Bounced</option>
-              <option value="failed">Failed</option>
-              <option value="suppressed">Suppressed</option>
-            </select>
-            <button
+            <div className="w-44">
+              <KDRSelect value={directionFilter} onChange={(e) => setDirectionFilter(e.target.value)}>
+                <option value="">All Directions</option>
+                <option value="outbound">Outbound</option>
+                <option value="inbound">Inbound</option>
+                <option value="automation">Automation (Enquiry)</option>
+                <option value="bounce">Bounce DSN</option>
+              </KDRSelect>
+            </div>
+            <div className="w-44">
+              <KDRSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <option value="">All Statuses</option>
+                <option value="accepted_by_smtp">Accepted by SMTP</option>
+                <option value="delivered">Delivered</option>
+                <option value="received">Received</option>
+                <option value="deferred">Deferred</option>
+                <option value="bounced">Bounced</option>
+                <option value="failed">Failed</option>
+                <option value="suppressed">Suppressed</option>
+              </KDRSelect>
+            </div>
+            <PanelButton
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => refetchLogs()}
-              className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
+              aria-label="Refresh delivery logs"
+              title="Refresh logs"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
-            </button>
+            </PanelButton>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
-                <tr>
-                  <th className="px-3.5 py-2.5">Timestamp</th>
-                  <th className="px-3.5 py-2.5">Direction</th>
-                  <th className="px-3.5 py-2.5">From &rarr; To</th>
-                  <th className="px-3.5 py-2.5">Subject</th>
-                  <th className="px-3.5 py-2.5">Status</th>
-                  <th className="px-3.5 py-2.5">SMTP Response / Diagnostic</th>
-                  <th className="px-3.5 py-2.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {logs.length === 0 ? (
+          {logs.length === 0 ? (
+            <EmptyState
+              icon={<Activity className="w-5 h-5" />}
+              title="No delivery logs match"
+              description="Adjust your filters or wait for outbound/inbound SMTP events."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                      No delivery logs match the current filter.
-                    </td>
+                    <th className="px-4 py-2.5">Timestamp</th>
+                    <th className="px-4 py-2.5">Direction</th>
+                    <th className="px-4 py-2.5">From &rarr; To</th>
+                    <th className="px-4 py-2.5">Subject</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">SMTP Diagnostic</th>
+                    <th className="px-4 py-2.5 text-right">Action</th>
                   </tr>
-                ) : (
-                  logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50">
-                      <td className="px-3.5 py-2.5 whitespace-nowrap text-[11px] text-slate-500">
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {logs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-2.5 whitespace-nowrap text-[11px] text-slate-500">
                         {new Date(log.created_at).toLocaleString()}
                       </td>
-                      <td className="px-3.5 py-2.5 capitalize text-[11px] text-slate-700">{log.direction}</td>
-                      <td className="px-3.5 py-2.5 font-mono text-[11px]">
+                      <td className="px-4 py-2.5 capitalize text-slate-700">{log.direction}</td>
+                      <td className="px-4 py-2.5 font-mono text-[11px]">
                         <div className="text-slate-500">{log.sender_email}</div>
                         <div className="text-slate-900 font-medium">&rarr; {log.recipient_email}</div>
                       </td>
-                      <td className="px-3.5 py-2.5 max-w-[200px] truncate text-slate-800">{log.subject}</td>
-                      <td className="px-3.5 py-2.5">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded border text-[10px] font-mono uppercase ${
-                            STATUS_STYLE[log.status] || 'bg-slate-100 text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          {log.status}
-                        </span>
+                      <td className="px-4 py-2.5 max-w-[220px] truncate text-slate-800">{log.subject}</td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge status={log.status} />
                       </td>
-                      <td className="px-3.5 py-2.5 max-w-xs truncate text-[11px] text-slate-600">
-                        {log.error_message || log.smtp_response || '-'}
+                      <td className="px-4 py-2.5 max-w-xs truncate text-[11px] text-slate-600">
+                        {log.error_message || log.smtp_response || '—'}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-right">
                         {can('mail.send') && log.message && (log.status === 'failed' || log.status === 'deferred') && (
-                          <button
+                          <PanelButton
                             type="button"
+                            variant="secondary"
+                            size="xs"
+                            loading={retryMutation.isPending}
                             onClick={() => retryMutation.mutate(log.id)}
-                            className="px-2 py-1 rounded bg-blue-50 text-[#0062E3] hover:bg-blue-100 text-[11px] font-medium"
                           >
                             Retry
-                          </button>
+                          </PanelButton>
                         )}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </PanelCard>
       ) : (
-        <PanelCard className="p-4 space-y-4">
+        <PanelCard className="p-5 space-y-4">
           {can('mail.manage') && (
-            <div className="flex flex-wrap items-center gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-              <input
-                type="email"
-                placeholder="address@domain.com"
-                value={newSuppressEmail}
-                onChange={(e) => setNewSuppressEmail(e.target.value)}
-                className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-slate-200 bg-white"
-              />
-              <select
-                value={newSuppressReason}
-                onChange={(e) => setNewSuppressReason(e.target.value as MailSuppression['reason'])}
-                className="px-2.5 py-1.5 rounded border border-slate-200 bg-white"
-              >
-                <option value="manual_block">Manual Block</option>
-                <option value="hard_bounce">Hard Bounce</option>
-                <option value="unsubscribe">Unsubscribe</option>
-                <option value="complaint">Complaint</option>
-              </select>
+            <div className="flex flex-wrap items-center gap-2 p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="flex-1 min-w-[220px]">
+                <KDRInput
+                  type="email"
+                  placeholder="address@domain.com"
+                  value={newSuppressEmail}
+                  onChange={(e) => setNewSuppressEmail(e.target.value)}
+                />
+              </div>
+              <div className="w-44">
+                <KDRSelect
+                  value={newSuppressReason}
+                  onChange={(e) => setNewSuppressReason(e.target.value as MailSuppression['reason'])}
+                >
+                  <option value="manual_block">Manual Block</option>
+                  <option value="hard_bounce">Hard Bounce</option>
+                  <option value="unsubscribe">Unsubscribe</option>
+                  <option value="complaint">Complaint</option>
+                </KDRSelect>
+              </div>
               <PanelButton
                 type="button"
                 size="sm"
-                disabled={!newSuppressEmail.trim() || addSuppressionMutation.isPending}
+                loading={addSuppressionMutation.isPending}
+                disabled={!newSuppressEmail.trim()}
                 onClick={() => addSuppressionMutation.mutate()}
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Suppress Address</span>
+                <Plus className="w-3.5 h-3.5" /> Suppress Address
               </PanelButton>
             </div>
           )}
@@ -280,65 +286,82 @@ export const LogsAndBouncesTab: React.FC<LogsAndBouncesTabProps> = ({ onNotify }
           {supLoading ? (
             <div className="text-xs text-slate-500">Loading suppression list...</div>
           ) : suppressions.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500 space-y-1">
-              <ShieldBan className="w-7 h-7 text-slate-300 mx-auto" />
-              <p>Suppression list is empty. Hard bounces and complaints are recorded here automatically.</p>
-            </div>
+            <EmptyState
+              icon={<ShieldBan className="w-5 h-5" />}
+              title="Suppression list is empty"
+              description="Hard bounces and complaints are recorded here automatically."
+            />
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
-                <tr>
-                  <th className="px-3.5 py-2">Email</th>
-                  <th className="px-3.5 py-2">Reason</th>
-                  <th className="px-3.5 py-2">Bounces</th>
-                  <th className="px-3.5 py-2">State</th>
-                  <th className="px-3.5 py-2">Diagnostic</th>
-                  <th className="px-3.5 py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {suppressions.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-3.5 py-2 font-mono font-medium text-slate-900">{s.email}</td>
-                    <td className="px-3.5 py-2">{s.reason}</td>
-                    <td className="px-3.5 py-2">{s.bounce_count}</td>
-                    <td className="px-3.5 py-2">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                          s.is_active ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {s.is_active ? 'Blocked' : 'Lifted'}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-2 max-w-xs truncate text-slate-500">{s.diagnostic_code || '-'}</td>
-                    <td className="px-3.5 py-2 text-right space-x-2">
-                      {can('mail.manage') && (
-                        <button
-                          type="button"
-                          onClick={() => toggleSuppression.mutate(s)}
-                          className="text-[11px] text-[#0062E3] hover:underline"
-                        >
-                          {s.is_active ? 'Lift Block' : 'Re-block'}
-                        </button>
-                      )}
-                      {can('mail.admin') && (
-                        <button
-                          type="button"
-                          onClick={() => deleteSuppression.mutate(s.id)}
-                          className="p-1 text-slate-400 hover:text-rose-600"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+                  <tr>
+                    <th className="px-4 py-2.5">Email</th>
+                    <th className="px-4 py-2.5">Reason</th>
+                    <th className="px-4 py-2.5">Bounces</th>
+                    <th className="px-4 py-2.5">State</th>
+                    <th className="px-4 py-2.5">Diagnostic</th>
+                    <th className="px-4 py-2.5 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {suppressions.map((s) => (
+                    <tr key={s.id} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-2.5 font-mono font-medium text-slate-900">{s.email}</td>
+                      <td className="px-4 py-2.5 text-slate-700">{s.reason}</td>
+                      <td className="px-4 py-2.5 tabular-nums">{s.bounce_count}</td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge status={s.is_active ? 'blocked' : 'lifted'} />
+                      </td>
+                      <td className="px-4 py-2.5 max-w-xs truncate text-slate-500">{s.diagnostic_code || '—'}</td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {can('mail.manage') && (
+                            <PanelButton
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => toggleSuppression.mutate(s)}
+                              className="text-[#0062E3]"
+                            >
+                              {s.is_active ? 'Lift Block' : 'Re-block'}
+                            </PanelButton>
+                          )}
+                          {can('mail.admin') && (
+                            <PanelButton
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => setConfirmDeleteSupp(s)}
+                              aria-label={`Remove ${s.email} from suppression list`}
+                              className="text-slate-400 hover:text-rose-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </PanelButton>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </PanelCard>
       )}
+
+      <KDRConfirmDialog
+        isOpen={Boolean(confirmDeleteSupp)}
+        title="Remove Suppression Entry"
+        message={`Delete "${confirmDeleteSupp?.email}" from the suppression list?`}
+        confirmLabel="Remove"
+        danger
+        loading={deleteSuppression.isPending}
+        onCancel={() => setConfirmDeleteSupp(null)}
+        onConfirm={() => {
+          if (confirmDeleteSupp) deleteSuppression.mutate(confirmDeleteSupp.id);
+        }}
+      />
     </div>
   );
 };

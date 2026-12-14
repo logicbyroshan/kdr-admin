@@ -14,14 +14,18 @@ from email import policy
 from email.header import decode_header
 from email.utils import formataddr, getaddresses, make_msgid, parsedate_to_datetime
 import hashlib
-from html import escape
+import hmac
+from html import escape, unescape
+from html.parser import HTMLParser
 import imaplib
 import logging
 import os
 import re
 import smtplib
 import ssl
+import time
 from typing import Iterable
+from urllib.parse import quote
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -51,22 +55,111 @@ BLOCKED_ATTACHMENT_EXTENSIONS = {
     '.sys', '.drv', '.cpl', '.hta', '.jar', '.sh',
 }
 
-SCRIPT_OR_DANGEROUS_TAG_RE = re.compile(
-    r'<\s*(script|iframe|object|embed|applet|form|meta|link|base)\b[^>]*>.*?</\s*\1\s*>|<\s*(script|iframe|object|embed|applet|meta|link|base)\b[^>]*\/?>',
-    re.IGNORECASE | re.DOTALL,
-)
-EVENT_HANDLER_ATTR_RE = re.compile(r'\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)', re.IGNORECASE)
-JS_URI_RE = re.compile(r'(href|src|action|background)\s*=\s*(["\'])\s*(?:javascript|vbscript|data:text/html)\s*:[^"\']*\2', re.IGNORECASE)
+SAFE_EMAIL_TAGS = {
+    'p', 'div', 'span', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 's',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li',
+    'blockquote', 'code', 'pre', 'a', 'img', 'table', 'thead', 'tbody',
+    'tfoot', 'tr', 'th', 'td', 'small', 'sub', 'sup',
+}
+VOID_EMAIL_TAGS = {'br', 'hr', 'img'}
+SKIP_EMAIL_TAGS = {'script', 'style', 'iframe', 'object', 'embed', 'applet', 'svg', 'form', 'meta', 'link', 'base'}
+ALLOWED_EMAIL_ATTRS = {
+    'a': {'href', 'title', 'target', 'rel', 'style'},
+    'img': {'src', 'alt', 'width', 'height', 'title', 'style'},
+    'th': {'colspan', 'rowspan', 'align', 'valign', 'style'},
+    'td': {'colspan', 'rowspan', 'align', 'valign', 'style'},
+    'table': {'border', 'cellpadding', 'cellspacing', 'width', 'align', 'style'},
+}
+GLOBAL_EMAIL_ATTRS = {'style'}
+SAFE_EMAIL_URI_RE = re.compile(r'^(https?://|mailto:|tel:|cid:|/|#)', re.IGNORECASE)
+SAFE_DATA_IMAGE_RE = re.compile(r'^data:image/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$', re.IGNORECASE)
+DANGEROUS_STYLE_RE = re.compile(r'(expression\s*\(|javascript:|vbscript:|url\s*\()', re.IGNORECASE)
+
+
+def _is_safe_email_uri(value: str) -> bool:
+    if not value:
+        return True
+    cleaned = re.sub(r'[\x00-\x20]+', '', value)
+    lower = cleaned.lower()
+    if lower.startswith(('javascript:', 'vbscript:', 'data:text/html', 'data:image/svg+xml')):
+        return False
+    if lower.startswith('data:'):
+        return bool(SAFE_DATA_IMAGE_RE.match(cleaned))
+    return bool(SAFE_EMAIL_URI_RE.match(cleaned))
+
+
+class _EmailHTMLSanitizer(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.chunks: list[str] = []
+        self.skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        tag_l = tag.lower()
+        if tag_l in SKIP_EMAIL_TAGS:
+            if tag_l not in VOID_EMAIL_TAGS and tag_l not in ('meta', 'link', 'base'):
+                self.skip_depth += 1
+            return
+        if self.skip_depth > 0 or tag_l not in SAFE_EMAIL_TAGS:
+            return
+
+        allowed = ALLOWED_EMAIL_ATTRS.get(tag_l, set()) | GLOBAL_EMAIL_ATTRS
+        clean_attrs = []
+        has_blank_target = False
+        for attr_name, attr_val in attrs:
+            name_l = attr_name.lower()
+            if name_l.startswith('on') or name_l not in allowed:
+                continue
+            val = (attr_val or '').strip()
+            if name_l in ('href', 'src') and not _is_safe_email_uri(val):
+                continue
+            if name_l == 'style' and DANGEROUS_STYLE_RE.search(val):
+                continue
+            if name_l == 'target' and val == '_blank':
+                has_blank_target = True
+            clean_attrs.append(f'{name_l}="{escape(val, quote=True)}"')
+
+        if tag_l == 'a' and has_blank_target:
+            clean_attrs = [a for a in clean_attrs if not a.startswith('rel=')]
+            clean_attrs.append('rel="noopener noreferrer"')
+
+        attr_str = (' ' + ' '.join(clean_attrs)) if clean_attrs else ''
+        self.chunks.append(f'<{tag_l}{attr_str}>')
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        tag_l = tag.lower()
+        if tag_l in SKIP_EMAIL_TAGS:
+            if self.skip_depth > 0:
+                self.skip_depth -= 1
+            return
+        if self.skip_depth > 0 or tag_l not in SAFE_EMAIL_TAGS or tag_l in VOID_EMAIL_TAGS:
+            return
+        self.chunks.append(f'</{tag_l}>')
+
+    def handle_data(self, data):
+        if self.skip_depth == 0:
+            self.chunks.append(escape(data, quote=False))
+
+    def handle_entityref(self, name):
+        if self.skip_depth == 0:
+            self.chunks.append(f'&{name};')
+
+    def handle_charref(self, name):
+        if self.skip_depth == 0:
+            self.chunks.append(f'&#{name};')
 
 
 def sanitize_email_html(raw_html: str) -> str:
-    """Strips executable scripts, embedded objects, inline JS event handlers, and dangerous URIs."""
+    """Allowlist HTML sanitizer stripping scripts, SVG/embeds, event handlers, and unsafe URIs."""
     if not raw_html:
         return ''
-    cleaned = SCRIPT_OR_DANGEROUS_TAG_RE.sub('', raw_html)
-    cleaned = EVENT_HANDLER_ATTR_RE.sub('', cleaned)
-    cleaned = JS_URI_RE.sub(r'\1=\2#\2', cleaned)
-    return cleaned.strip()
+    parser = _EmailHTMLSanitizer()
+    parser.feed(raw_html)
+    parser.close()
+    return ''.join(parser.chunks).strip()
 
 
 def html_to_plain_text(html_content: str) -> str:
@@ -437,10 +530,22 @@ def _handle_bounce_dsn_if_applicable(from_email: str, subject: str, body_text: s
     if not is_dsn:
         return False
 
-    emails_in_body = set(re.findall(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', body_text or ''))
-    # Remove our own domain addresses
     domain = mailbox.domain if mailbox else 'kdrsoftwares.in'
-    bounced_targets = [e.lower() for e in emails_in_body if not e.lower().endswith(f'@{domain}')]
+    dsn_header_emails = set(
+        re.findall(
+            r'(?:Final-Recipient|Original-Recipient|X-Failed-Recipients)\s*:\s*(?:rfc822;\s*)?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})',
+            body_text or '',
+            re.IGNORECASE,
+        )
+    )
+    emails_in_body = set(re.findall(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', body_text or ''))
+    # Prefer structured DSN recipient headers; otherwise only match emails we actually logged outbound delivery for.
+    header_targets = {e.lower() for e in dsn_header_emails if not e.lower().endswith(f'@{domain}')}
+    body_candidates = {e.lower() for e in emails_in_body if not e.lower().endswith(f'@{domain}')}
+    logged_targets = set(
+        MailDeliveryLog.objects.filter(recipient_email__in=body_candidates).values_list('recipient_email', flat=True)
+    ) if body_candidates else set()
+    bounced_targets = sorted(header_targets | logged_targets)
 
     is_hard_bounce = bool(re.search(r'\b5\.[0-7]\.[0-9]|\b55[0-4]\b|user unknown|does not exist|no such user', body_text or '', re.IGNORECASE))
 
@@ -745,7 +850,7 @@ def _extract_uidvalidity(conn: imaplib.IMAP4) -> int:
 
 
 def sync_mailbox_via_imap(mailbox: MailboxAccount, limit: int = 50, folders: list[str] | None = None) -> dict:
-    """
+    r"""
     Connects to real Dovecot/IMAP server over SSL/TLS (port 993), tracks per-folder
     UID and UIDVALIDITY cursors, pulls new messages without duplicates, and updates
     flag states (\Seen, \Flagged).
@@ -867,7 +972,7 @@ def sync_mailbox_via_imap(mailbox: MailboxAccount, limit: int = 50, folders: lis
 
 
 def sync_imap_flags_and_folder(messages: Iterable[MailMessage], action: str) -> int:
-    """
+    r"""
     Pushes flag updates (\Seen, \Flagged), folder moves, or permanent deletes back to
     Dovecot IMAP when messages have an `imap_uid` and the mailbox has IMAP sync credentials.
     Safely no-ops when running in local/offline test mode.
@@ -1056,6 +1161,30 @@ def parse_gmail_search_query(raw_query: str):
     return combined_q
 
 
+def cleanup_expired_mail_retention() -> dict:
+    """Purges old Trash and Spam messages past configured domain retention days."""
+    cfg = get_or_create_domain_config()
+    now = timezone.now()
+    trash_deleted = 0
+    spam_deleted = 0
+
+    if cfg.retention_trash_days and cfg.retention_trash_days > 0:
+        trash_cutoff = now - timedelta(days=int(cfg.retention_trash_days))
+        trash_deleted, _ = MailMessage.objects.filter(
+            folder=MailMessage.FOLDER_TRASH,
+            updated_at__lt=trash_cutoff,
+        ).delete()
+
+    if cfg.retention_spam_days and cfg.retention_spam_days > 0:
+        spam_cutoff = now - timedelta(days=int(cfg.retention_spam_days))
+        spam_deleted, _ = MailMessage.objects.filter(
+            folder=MailMessage.FOLDER_SPAM,
+            updated_at__lt=spam_cutoff,
+        ).delete()
+
+    return {'trash_deleted': trash_deleted, 'spam_deleted': spam_deleted}
+
+
 def process_due_mail_queue() -> dict:
     """Dispatches due scheduled MailMessages, wakes snoozed messages, and retries deferred MailDeliveryLogs."""
     now = timezone.now()
@@ -1076,16 +1205,26 @@ def process_due_mail_queue() -> dict:
         status='deferred',
         next_retry_at__lte=now,
     ).select_related('message')
+    retried_message_ids: set[int] = set()
     for log in due_retries:
         if log.retry_count >= log.max_retries:
             log.status = 'failed'
-            log.save(update_fields=['status', 'updated_at'])
+            log.next_retry_at = None
+            log.save(update_fields=['status', 'next_retry_at', 'updated_at'])
             continue
+        if not log.message or log.message_id in retried_message_ids:
+            # Supersede duplicate deferred log entries for the same message in this batch
+            log.status = 'failed'
+            log.next_retry_at = None
+            log.save(update_fields=['status', 'next_retry_at', 'updated_at'])
+            continue
+        retried_message_ids.add(log.message_id)
         log.retry_count += 1
-        log.save(update_fields=['retry_count', 'updated_at'])
-        if log.message:
-            dispatch_mail_message(log.message, include_signature=False)
-            retried_logs += 1
+        log.status = 'failed'
+        log.next_retry_at = None
+        log.save(update_fields=['retry_count', 'status', 'next_retry_at', 'updated_at'])
+        dispatch_mail_message(log.message, include_signature=False)
+        retried_logs += 1
 
     due_campaigns = MailCampaign.objects.filter(
         status='scheduled',
@@ -1269,6 +1408,11 @@ def dispatch_campaign(campaign: MailCampaign) -> dict:
     """
     if campaign.status == 'cancelled':
         return {'sent': 0, 'failed': 0, 'skipped': 0, 'reason': 'Campaign cancelled.'}
+    if campaign.end_at and timezone.now() > campaign.end_at:
+        campaign.status = 'completed'
+        campaign.completed_at = timezone.now()
+        campaign.save(update_fields=['status', 'completed_at', 'updated_at'])
+        return {'sent': 0, 'failed': 0, 'skipped': 0, 'reason': 'Campaign end window has passed.'}
 
     audience = resolve_campaign_audience(campaign)
     eligible_contacts = audience['eligible_contacts']
@@ -1278,16 +1422,42 @@ def dispatch_campaign(campaign: MailCampaign) -> dict:
     campaign.selected_count = len(eligible_contacts)
     campaign.save(update_fields=['status', 'started_at', 'selected_count', 'updated_at'])
 
-    public_api_origin = getattr(settings, 'PANEL_PUBLIC_URL', 'https://api.kdrsoftwares.in')
+    public_api_origin = (getattr(settings, 'PANEL_PUBLIC_URL', '') or 'https://admin.kdrsoftwares.in').strip().rstrip('/')
     if 'panel.kdrsoftwares.in' in public_api_origin:
-        public_api_origin = 'https://api.kdrsoftwares.in'
+        public_api_origin = public_api_origin.replace('panel.kdrsoftwares.in', 'admin.kdrsoftwares.in')
+
+    secret_bytes = (getattr(settings, 'SECRET_KEY', '') or '').encode('utf-8')
+    is_locmem = 'locmem' in (getattr(settings, 'EMAIL_BACKEND', '') or '').lower()
+    throttle_delay = (
+        min(60.0 / float(campaign.throttle_per_minute), 2.0)
+        if (campaign.throttle_per_minute and campaign.throttle_per_minute > 0 and not is_locmem)
+        else 0.0
+    )
+
+    def _rewrite_tracked_links(raw_html: str, tracking_token: str) -> str:
+        if not raw_html or not campaign.enable_click_tracking:
+            return raw_html
+
+        def _sub_href(match):
+            prefix, q, raw_url = match.group(1), match.group(2), match.group(3)
+            target_url = unescape(raw_url).strip()
+            low = target_url.lower()
+            if not low.startswith(('http://', 'https://')) or '/api/v1/mail/unsubscribe/' in low or '/api/v1/mail/c/' in low:
+                return match.group(0)
+            sig = hmac.new(secret_bytes, f'{tracking_token}:{target_url}'.encode('utf-8'), 'sha256').hexdigest()
+            tracked = f'{public_api_origin}/api/v1/mail/c/{tracking_token}/?u={quote(target_url, safe="")}&sig={sig}'
+            return f'{prefix}{q}{escape(tracked, quote=True)}{q}'
+
+        return re.sub(r'(<a\b[^>]*?\bhref\s*=\s*)(["\'])(https?://[^"\']+)\2', _sub_href, raw_html, flags=re.IGNORECASE)
 
     mailbox = campaign.sender_mailbox
     accepted = 0
     failed = 0
     suppressed_count = audience['suppressed_excluded']
 
-    for contact in eligible_contacts:
+    for idx, contact in enumerate(eligible_contacts):
+        if campaign.end_at and timezone.now() > campaign.end_at:
+            break
         recip, _ = MailCampaignRecipient.objects.get_or_create(
             campaign=campaign,
             email=contact.email.lower(),
@@ -1316,6 +1486,7 @@ def dispatch_campaign(campaign: MailCampaign) -> dict:
             subj = subj.replace(f'{{{{{k}}}}}', str(v))
             txt = txt.replace(f'{{{{{k}}}}}', str(v))
             html = html.replace(f'{{{{{k}}}}}', escape(str(v)))
+        html = _rewrite_tracked_links(html, recip.tracking_token)
 
         footer_txt = f'\n\n---\nKDR Softwares | Indore, India\nUnsubscribe from marketing updates: {unsub_url}'
         footer_html = (
@@ -1351,6 +1522,8 @@ def dispatch_campaign(campaign: MailCampaign) -> dict:
             recip.error_message = res.get('error') or res.get('reason') or ''
             failed += 1
         recip.save(update_fields=['status', 'sent_at', 'error_message'])
+        if throttle_delay > 0 and idx + 1 < len(eligible_contacts):
+            time.sleep(throttle_delay)
 
     campaign.status = 'completed'
     campaign.completed_at = timezone.now()

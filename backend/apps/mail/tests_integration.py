@@ -254,6 +254,8 @@ class KMAndMailFullIntegrationTests(TestCase):
             'sender_mailbox': self.hello_mb.id,
             'subject': 'Hello {{full_name}} — VidyaFlow',
             'body_text': 'VidyaFlow plans start at ₹3,999/yr.',
+            'body_html': '<p>Check <a href="https://kdrsoftwares.in/products/vidyaflow/">VidyaFlow</a> plans.</p>',
+            'enable_click_tracking': True,
             'segment_filters': {'product_interest': 'vidyaflow'},
         }, format='json')
         self.assertEqual(camp_res.status_code, status.HTTP_201_CREATED)
@@ -278,6 +280,9 @@ class KMAndMailFullIntegrationTests(TestCase):
         self.assertEqual(len(django_mail.outbox), 1)
         self.assertEqual(django_mail.outbox[0].to, ['Opted Lead <opted@school.in>'])
         self.assertIn('/api/v1/mail/unsubscribe/', django_mail.outbox[0].body)
+        html_alt = django_mail.outbox[0].alternatives[0][0]
+        self.assertIn('/api/v1/mail/c/', html_alt)
+        self.assertIn('admin.kdrsoftwares.in/api/v1/mail/unsubscribe/', django_mail.outbox[0].body)
 
         # 3. Recipient clicks unsubscribe -> permanently suppressed & unsubscribed from future campaigns
         recip = MailCampaignRecipient.objects.get(campaign_id=camp_id, email='opted@school.in')
@@ -297,6 +302,25 @@ class KMAndMailFullIntegrationTests(TestCase):
         self.assertEqual(bad_redir.status_code, status.HTTP_400_BAD_REQUEST)
         ok_redir = self.client.get(f'/api/v1/mail/c/{recip.tracking_token}/?u=https://kdrsoftwares.in/vidyaflow')
         self.assertEqual(ok_redir.status_code, status.HTTP_302_FOUND)
+
+        # 5. Mail retention cleanup removes expired Trash items
+        from apps.mail.models import MailDomainConfig, MailMessage
+        from apps.mail.services import cleanup_expired_mail_retention
+        from datetime import timedelta
+        from django.utils import timezone
+
+        MailDomainConfig.objects.update_or_create(domain='kdrsoftwares.in', defaults={'retention_trash_days': 7, 'retention_spam_days': 7})
+        old_trash = MailMessage.objects.create(
+            mailbox=self.hello_mb,
+            folder='trash',
+            direction='inbound',
+            message_id='<old-trash@kdrsoftwares.in>',
+            from_email='old@example.com',
+            subject='Old Trash',
+        )
+        MailMessage.objects.filter(id=old_trash.id).update(updated_at=timezone.now() - timedelta(days=10))
+        ret_res = cleanup_expired_mail_retention()
+        self.assertEqual(ret_res['trash_deleted'], 1)
 
     def test_km_to_mail_snippets_and_pricing_drift_detection(self):
         client = APIClient()

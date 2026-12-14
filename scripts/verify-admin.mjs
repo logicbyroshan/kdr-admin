@@ -45,7 +45,7 @@ function scanDirectory(dir) {
     }
     if (!/\.(ts|tsx|js|jsx|mjs)$/.test(entry.name)) continue;
     const content = fs.readFileSync(fullPath, 'utf8');
-    if (/from\s+['"]\.\.\/\.\.\/(frontend|KDR Landing)/.test(content)) {
+    if (/from\s+['"](\.\.\/)+.*(frontend|KDR Landing)|from\s+['"]@(frontend|landing)/.test(content)) {
       errors.push(`Forbidden cross-app import in ${path.relative(appRoot, fullPath)}`);
     }
   }

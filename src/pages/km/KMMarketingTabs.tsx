@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Award,
   CheckCircle2,
-  Clock,
   Copy,
   HelpCircle,
   MessageSquareQuote,
@@ -13,9 +12,9 @@ import {
 } from 'lucide-react';
 import { panelApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { KDRCalendarView, KDRDateTimePicker, type CalendarEventItem } from '../../components/ui/CalendarSystem';
+import { KDRDateTimePicker } from '../../components/ui/CalendarSystem';
 import { KDRInput, KDRModal, KDRSelect, KDRTextarea } from '../../components/ui/FormControls';
-import { PanelButton, PanelCard, StatusBadge } from '../../components/ui/Primitives';
+import { AlertBanner, PanelButton, PanelCard, StatusBadge } from '../../components/ui/Primitives';
 
 export interface KMPricingPlan {
   id: number;
@@ -156,6 +155,10 @@ export const KMPricingTab: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['km-dashboard'] });
       setFeedback('Pricing record saved.');
     },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      setFeedback(`Error saving pricing: ${JSON.stringify(e.response?.data || e.message)}`);
+    },
   });
 
   const approvePlan = useMutation({
@@ -164,6 +167,10 @@ export const KMPricingTab: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['km-pricing-plans'] });
       qc.invalidateQueries({ queryKey: ['km-dashboard'] });
       setFeedback('Pricing approved as current official KDR rate (prior versions archived).');
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      setFeedback(`Error approving pricing: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
@@ -234,12 +241,7 @@ export const KMPricingTab: React.FC = () => {
         )}
       </div>
 
-      {feedback && (
-        <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-slate-800 flex justify-between">
-          <span>{feedback}</span>
-          <button type="button" onClick={() => setFeedback(null)} className="text-[#0062E3] font-semibold">Dismiss</button>
-        </div>
-      )}
+      {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
       {showHistorical && (
         <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-2">
@@ -425,6 +427,7 @@ export const KMFeaturesTab: React.FC = () => {
   const [prodFilter, setProdFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [newFeat, setNewFeat] = useState<Partial<KMProductFeature> | null>(null);
+  const [featFeedback, setFeatFeedback] = useState<string | null>(null);
 
   const { data: features = [] } = useQuery({
     queryKey: ['km-features', prodFilter, statusFilter],
@@ -444,7 +447,12 @@ export const KMFeaturesTab: React.FC = () => {
     },
     onSuccess: () => {
       setNewFeat(null);
+      setFeatFeedback('Product feature saved.');
       qc.invalidateQueries({ queryKey: ['km-features'] });
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      setFeatFeedback(`Error saving feature: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
@@ -485,6 +493,8 @@ export const KMFeaturesTab: React.FC = () => {
           </PanelButton>
         )}
       </div>
+
+      {featFeedback && <AlertBanner message={featFeedback} onDismiss={() => setFeatFeedback(null)} />}
 
       <PanelCard className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -574,6 +584,7 @@ export const KMPlaybooksTab: React.FC = () => {
   const [prodFilter, setProdFilter] = useState('');
   const [editing, setEditing] = useState<Partial<KMSalesPlaybook> | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [pbFeedback, setPbFeedback] = useState<string | null>(null);
 
   const { data: playbooks = [] } = useQuery({
     queryKey: ['km-playbooks', prodFilter],
@@ -591,12 +602,18 @@ export const KMPlaybooksTab: React.FC = () => {
     },
     onSuccess: () => {
       setEditing(null);
+      setPbFeedback('Sales playbook saved.');
       qc.invalidateQueries({ queryKey: ['km-playbooks'] });
+    },
+    onError: (err: unknown) => {
+      const e = err as { response?: { data?: unknown }; message?: string };
+      setPbFeedback(`Error saving playbook: ${JSON.stringify(e.response?.data || e.message)}`);
     },
   });
 
   return (
     <div className="space-y-4 text-xs">
+      {pbFeedback && <AlertBanner message={pbFeedback} onDismiss={() => setPbFeedback(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <KDRSelect value={prodFilter} onChange={(e) => setProdFilter(e.target.value)}>
           {PRODUCT_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -777,66 +794,6 @@ export const KMFAQsAndUseCasesTab: React.FC = () => {
           </PanelCard>
         ))}
       </div>
-    </div>
-  );
-};
-
-export const KMReviewCalendarTab: React.FC = () => {
-  const { can } = useAuth();
-  const { data: plans = [] } = useQuery({
-    queryKey: ['km-pricing-plans-cal'],
-    enabled: can('km.pricing.view'),
-    queryFn: async () => (await panelApi.get<KMPricingPlan[]>('/km/pricing-plans/')).data,
-  });
-
-  const { data: features = [] } = useQuery({
-    queryKey: ['km-features-cal'],
-    queryFn: async () => (await panelApi.get<KMProductFeature[]>('/km/features/')).data,
-  });
-
-  const events = useMemo<CalendarEventItem[]>(() => {
-    const out: CalendarEventItem[] = [];
-    plans.forEach((p) => {
-      if (p.next_review_at) {
-        out.push({
-          id: `price-rev-${p.id}`,
-          title: `Verify Pricing: ${p.product_display} ${p.plan_name}`,
-          date: p.next_review_at,
-          category: 'km_review',
-          subtitle: `${p.price_display} (${p.billing_period})`,
-        });
-      }
-      if (p.expiry_date) {
-        out.push({
-          id: `price-exp-${p.id}`,
-          title: `Offer Expiry: ${p.product_display} ${p.plan_name}`,
-          date: p.expiry_date,
-          category: 'km_offer',
-          subtitle: p.promotional_terms,
-        });
-      }
-    });
-    features.forEach((f) => {
-      if (f.next_review_at) {
-        out.push({
-          id: `feat-rev-${f.id}`,
-          title: `Review Feature: ${f.name}`,
-          date: f.next_review_at,
-          category: 'km_review',
-          subtitle: `${f.product_display} (${f.availability_display})`,
-        });
-      }
-    });
-    return out;
-  }, [plans, features]);
-
-  return (
-    <div className="space-y-4">
-      <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2">
-        <Clock className="w-4 h-4 text-[#0062E3]" />
-        <span>Tracks pricing verification schedules, offer expiration dates, and product capability review deadlines.</span>
-      </div>
-      <KDRCalendarView title="KM Verification, Review & Offer Calendar" events={events} />
     </div>
   );
 };

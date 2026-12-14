@@ -17,13 +17,13 @@ if [[ "${KDR_TEST_MODE:-0}" == "1" && "${EUID:-$(id -u)}" -ne 0 ]]; then
   STATE_ROOT="${KDR_STATE_ROOT:-/tmp/kdr-test-state}"
   SERVICE_NAME="${KDR_BACKEND_SERVICE:-kdr-backend.service}"
   DROPIN_PATH="${KDR_DROPIN_PATH:-/tmp/kdr-test-systemd/release.conf}"
-  HEALTH_URL="${KDR_HEALTH_URL:-http://127.0.0.1:8015/api/v1/health/}"
+  HEALTH_URL="${KDR_HEALTH_URL:-http://127.0.0.1:8000/api/v1/health/}"
 else
-  APP_ROOT="/projects/apps/kdr"
+  APP_ROOT="/var/www/kdr"
   STATE_ROOT="/var/lib/kdr-deploy"
   SERVICE_NAME="kdr-backend.service"
   DROPIN_PATH="/etc/systemd/system/${SERVICE_NAME}.d/release.conf"
-  HEALTH_URL="http://127.0.0.1:8015/api/v1/health/"
+  HEALTH_URL="http://127.0.0.1:8000/api/v1/health/"
 fi
 
 if [[ $# -ne 1 ]]; then
@@ -111,15 +111,18 @@ if [[ -n "$PREV_BACKEND" ]]; then
   echo "[rollback] Restored backend/current -> $PREV_BACKEND"
 fi
 
-# 3. Restore previous frontend symlink
+# 3. Restore previous kdr-admin dist symlink
 if [[ -n "$PREV_FRONTEND" ]]; then
-  atomic_symlink "$PREV_FRONTEND" "${APP_ROOT}/frontend/dist"
-  echo "[rollback] Restored frontend/dist -> $PREV_FRONTEND"
+  atomic_symlink "$PREV_FRONTEND" "${APP_ROOT}/kdr-admin/dist"
+  echo "[rollback] Restored kdr-admin/dist -> $PREV_FRONTEND"
 fi
 
 # 4. Reload systemd & restart backend explicitly (never swallow failure)
 systemctl daemon-reload
 systemctl restart "$SERVICE_NAME"
+if systemctl is-active --quiet kdr-mail-worker.service; then
+  systemctl restart kdr-mail-worker.service || true
+fi
 
 # 5. Verify previous release health endpoint recovers
 for attempt in $(seq 1 15); do

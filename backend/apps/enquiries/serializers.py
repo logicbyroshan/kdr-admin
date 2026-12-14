@@ -55,28 +55,3 @@ class EnquiryCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"message": "Please share a brief description of your requirement."})
 
         return attrs
-
-
-class EnquiryDetailSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Enquiry
-        fields = [
-            'id',
-            'full_name',
-            'company_name',
-            'email',
-            'phone',
-            'enquiry_type',
-            'subject',
-            'message',
-            'preferred_contact_method',
-            'requirement_context',
-            'source_page',
-            'utm_source',
-            'utm_medium',
-            'utm_campaign',
-            'engagement_score',
-            'status',
-            'created_at',
-        ]
-        read_only_fields = fields

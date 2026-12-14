@@ -199,3 +199,35 @@ class PanelAuthAndRBACTests(TestCase):
         }, format='json')
         self.assertEqual(reset_res.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_weak_password_returns_400_and_custom_role_self_demotion_blocked(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        from apps.panel_auth.models import PanelRole
+
+        client = APIClient()
+        uid = urlsafe_base64_encode(force_bytes(self.content_user.pk))
+        token = default_token_generator.make_token(self.content_user)
+        weak_confirm = client.post('/api/v1/panel/auth/password-reset-confirm/', {
+            'uid': uid,
+            'token': token,
+            'new_password': '123',
+        }, format='json')
+        self.assertEqual(weak_confirm.status_code, status.HTTP_400_BAD_REQUEST)
+
+        super_client = APIClient()
+        super_client.force_authenticate(user=self.super_user)
+        weak_admin_reset = super_client.post(f'/api/v1/panel/users/{self.content_user.id}/reset-password/', {
+            'new_password': '123',
+        }, format='json')
+        self.assertEqual(weak_admin_reset.status_code, status.HTTP_400_BAD_REQUEST)
+
+        viewer_role, _ = PanelRole.objects.get_or_create(
+            slug='custom_viewer_test',
+            defaults={'name': 'Custom Viewer', 'capabilities': ['dashboard.view'], 'data_scope': 'own'},
+        )
+        demote_res = super_client.patch(f'/api/v1/panel/users/{self.super_user.id}/', {
+            'custom_role': viewer_role.id,
+        }, format='json')
+        self.assertEqual(demote_res.status_code, status.HTTP_400_BAD_REQUEST)
+

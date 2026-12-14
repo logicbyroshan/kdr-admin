@@ -1447,7 +1447,7 @@ def _call_external_llm(
     if provider == 'gemini':
         if not api_key:
             raise RuntimeError('Gemini API key is not configured in KM AI Settings.')
-        endpoint = cfg.api_endpoint or f'https://generativelanguage.googleapis.com/v1beta/models/{cfg.model_name}:generateContent?key={api_key}'
+        endpoint = cfg.api_endpoint or f'https://generativelanguage.googleapis.com/v1beta/models/{cfg.model_name}:generateContent'
         contents = []
         for h in history_messages[-8:]:
             contents.append({
@@ -1463,7 +1463,7 @@ def _call_external_llm(
                 'maxOutputTokens': int(cfg.max_tokens),
             },
         }
-        headers = {'Content-Type': 'application/json'}
+        headers = {'Content-Type': 'application/json', 'x-goog-api-key': api_key}
     elif provider in ('openai', 'ollama'):
         endpoint = cfg.api_endpoint or (
             'http://127.0.0.1:11434/v1/chat/completions'
@@ -1525,7 +1525,11 @@ def _call_external_llm(
             last_exc = exc
             time.sleep(0.4)
 
-    raise RuntimeError(f'AI provider request failed: {last_exc}')
+    err_msg = str(last_exc)
+    if api_key:
+        err_msg = err_msg.replace(api_key, '[REDACTED]')
+    err_msg = re.sub(r'([?&]key=)[^&\s]+', r'\1[REDACTED]', err_msg, flags=re.IGNORECASE)
+    raise RuntimeError(f'AI provider request failed: {err_msg}')
 
 
 def _render_live_pricing_table(product_slugs: list[str], fallback_chunks: list[KMKnowledgeChunk] | None = None) -> str:
@@ -1848,10 +1852,20 @@ def _log_unanswered_if_needed(
     product_context: str,
     confidence: str,
     user,
+    needs_qa: bool = False,
 ):
-    if confidence not in ('no_match', 'unverified'):
+    if confidence not in ('no_match', 'unverified') and not needs_qa:
         return
-    reason = 'no_knowledge_match' if confidence == 'no_match' else 'unverified_only'
+    if confidence == 'no_match':
+        reason = 'no_knowledge_match'
+        note = ''
+    elif confidence == 'unverified':
+        reason = 'unverified_only'
+        note = ''
+    else:
+        reason = 'low_confidence'
+        note = 'No predefined Q&A matched — answered from local KB; review to add to Q&A Bank.'
+
     existing = KMUnansweredQuery.objects.filter(
         question__iexact=query.strip(),
         product_context=product_context,
@@ -1866,6 +1880,7 @@ def _log_unanswered_if_needed(
             product_context=product_context or 'all',
             user=user,
             reason=reason,
+            notes=note,
             occurrence_count=1,
             status='open',
         )
@@ -1996,8 +2011,8 @@ def generate_assistant_response(
         citations = [qa_citation] + [c for c in citations if c.get('title') != qa_citation['title']]
         confidence_score = max(confidence_score, qa_score)
         token_usage = max(25, len(answer_text.split()))
-        model_used = f'{cfg.model_name} (qa-priority)'
-    elif cfg.provider == 'rag_synthesizer' or not retrieval['chunks'] or confidence_score < conf_threshold:
+        model_used = 'kdr-kb-qa'
+    else:
         answer_text, confidence, suggested_followups = _synthesize_grounded_markdown(
             query=user_query,
             selected_product=effective_context,
@@ -2008,61 +2023,7 @@ def generate_assistant_response(
         escalated = confidence in ('no_match', 'unverified') and confidence_score < conf_threshold
         template_used = f'tpl-{intent}' if not escalated else 'escalation'
         token_usage = max(25, len(answer_text.split()) + sum(len(c.content.split()) for c in retrieval['chunks'][:5]))
-    else:
-        # Build bounded RAG context for external AI model
-        recent_msgs = [
-            {'role': m.role, 'content': m.content}
-            for m in conversation.messages.filter(role__in=['user', 'assistant']).order_by('-created_at', '-id')[:6]
-        ]
-        recent_msgs.reverse()
-
-        context_blocks = []
-        for idx, ch in enumerate(retrieval['chunks'][:8], 1):
-            context_blocks.append(
-                f'[Source {idx} | Product: {ch.product_slug} | Status: {ch.fact_status} | Label: {ch.source_label}]\n'
-                f'{ch.content}'
-            )
-        summary_block = (
-            f'Earlier Conversation Summary:\n{conversation.conversation_summary}\n\n'
-            if conversation.conversation_summary
-            else ''
-        )
-        rag_prompt = (
-            f'{summary_block}'
-            f'Selected Product Context: {PRODUCT_DISPLAY_MAP.get(effective_context, effective_context)}\n'
-            f'Detected Intent: {intent}\n\n'
-            f'Verified KDR Knowledge Base Excerpts:\n'
-            + '\n\n---\n\n'.join(context_blocks)
-            + f'\n\nUser Question: {user_query}\n\n'
-            f'Instructions: Answer in clean Markdown (headings, bullet points, comparison tables when comparing plans/products). '
-            f'Cite sources used at the bottom under "**Sources:**". '
-            f'Never invent prices or features not supported by the excerpts above.'
-        )
-
-        try:
-            answer_text, token_usage = _call_external_llm(cfg, cfg.system_instructions, recent_msgs, rag_prompt)
-            _, confidence, suggested_followups = _synthesize_grounded_markdown(
-                query=user_query,
-                selected_product=effective_context,
-                retrieval=retrieval,
-                conversation=conversation,
-                confidence_threshold=conf_threshold,
-            )
-            template_used = f'llm-{intent}'
-        except Exception as exc:
-            cfg.last_error = str(exc)[:500]
-            cfg.save(update_fields=['last_error', 'updated_at'])
-            logger.warning('External LLM failed (%s); falling back to Grounded RAG Synthesizer.', exc)
-            answer_text, confidence, suggested_followups = _synthesize_grounded_markdown(
-                query=user_query,
-                selected_product=effective_context,
-                retrieval=retrieval,
-                conversation=conversation,
-                confidence_threshold=conf_threshold,
-            )
-            answer_text += f'\n\n> *Note: External AI provider (`{cfg.provider}`) was unreachable; response synthesized directly from verified KDR Knowledge Base.*'
-            model_used = 'kdr-grounded-fallback'
-            template_used = f'tpl-{intent}'
+        model_used = 'kdr-kb-grounded'
 
     # Update telemetry counters cleanly
     cfg.total_requests += 1
@@ -2087,7 +2048,13 @@ def generate_assistant_response(
     )
 
     _update_conversation_summary(conversation)
-    _log_unanswered_if_needed(user_query, effective_context, confidence, user)
+    _log_unanswered_if_needed(
+        user_query,
+        effective_context,
+        confidence,
+        user,
+        needs_qa=(matched_qa is None),
+    )
 
     return {
         'conversation': conversation,

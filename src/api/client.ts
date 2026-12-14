@@ -18,11 +18,6 @@ export const panelApi = axios.create({
   timeout: 15000,
 });
 
-export const publicCmsApi = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 15000,
-});
-
 export async function ensureCsrfToken(): Promise<string> {
   let token = readCookie('csrftoken');
   if (!token) {

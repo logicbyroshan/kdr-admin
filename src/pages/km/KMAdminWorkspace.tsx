@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { panelApi } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { PanelButton, PanelCard, StatusBadge } from '../../components/ui/Primitives';
+import { KDRConfirmDialog, KDRInput, KDRSwitch } from '../../components/ui/FormControls';
+import { AlertBanner, PanelButton, PanelCard, StatusBadge } from '../../components/ui/Primitives';
 import { KMEditor } from './KMEditor';
 import { KMReader } from './KMReader';
 import {
@@ -53,6 +54,7 @@ import type {
 
 interface KMAdminWorkspaceProps {
   initialSection?: 'overview' | 'ai-settings' | 'browse';
+  initialProductFilter?: string;
   onReturnToAssistant: () => void;
 }
 
@@ -69,6 +71,7 @@ const PRODUCT_GROUPS = [
 
 export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
   initialSection = 'overview',
+  initialProductFilter,
   onReturnToAssistant,
 }) => {
   const { can } = useAuth();
@@ -87,14 +90,15 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
     | 'faqs'
     | 'gaps'
     | 'ai-settings'
-  >(initialSection === 'ai-settings' ? 'ai-settings' : 'overview');
+  >(initialSection === 'ai-settings' ? 'ai-settings' : initialSection === 'browse' ? 'articles' : 'overview');
 
-  const [selectedProduct, setSelectedProduct] = useState<string>('all');
+  const [selectedProduct, setSelectedProduct] = useState<string>(initialProductFilter || 'all');
   const [selectedArticleSlug, setSelectedArticleSlug] = useState<string | null>(null);
   const [editingArticle, setEditingArticle] = useState<KMArticle | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [prefillDraft, setPrefillDraft] = useState<Partial<KMArticle> | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [confirmDeleteArticle, setConfirmDeleteArticle] = useState<KMArticle | null>(null);
 
   // Document Upload & Review state
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -107,13 +111,17 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
   const [ingestUrlInput, setIngestUrlInput] = useState('');
   const [evalReport, setEvalReport] = useState<KMEvaluationReport | null>(null);
 
-  // AI Config form state
+  // KB Matching Config form state
   const [aiForm, setAiForm] = useState<Partial<KMAIConfig>>({});
-  const [newApiKey, setNewApiKey] = useState('');
 
   useEffect(() => {
     if (initialSection === 'ai-settings') setSection('ai-settings');
+    else if (initialSection === 'browse') setSection('articles');
   }, [initialSection]);
+
+  useEffect(() => {
+    if (initialProductFilter) setSelectedProduct(initialProductFilter);
+  }, [initialProductFilter]);
 
   const { data: dashboard } = useQuery<KMDashboardData>({
     queryKey: ['km-dashboard'],
@@ -159,6 +167,11 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
     },
   });
 
+  const formatMutationError = (err: unknown, fallback: string) => {
+    const e = err as { response?: { data?: { detail?: string; error?: string } }; message?: string };
+    return e.response?.data?.detail || e.response?.data?.error || (e.response?.data ? JSON.stringify(e.response.data) : e.message || fallback);
+  };
+
   const reindexMutation = useMutation({
     mutationFn: async () => (await panelApi.post('/km/reindex/')).data,
     onSuccess: (res) => {
@@ -166,6 +179,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       qc.invalidateQueries({ queryKey: ['km-ai-config'] });
       setBannerMsg(`Knowledge Base re-indexed cleanly: ${res.chunks_indexed} searchable chunks active.`);
     },
+    onError: (err) => setBannerMsg(`Re-index failed: ${formatMutationError(err, 'Unable to reindex')}`),
   });
 
   const saveArticleMutation = useMutation({
@@ -195,6 +209,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       setSelectedArticleSlug(saved.slug);
       setBannerMsg(`Saved "${saved.title}".`);
     },
+    onError: (err) => setBannerMsg(`Save failed: ${formatMutationError(err, 'Unable to save article')}`),
   });
 
   const publishMutation = useMutation({
@@ -205,6 +220,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       refetchActiveArticle();
       setBannerMsg('Document published and indexed for Knowledge Assistant.');
     },
+    onError: (err) => setBannerMsg(`Publish failed: ${formatMutationError(err, 'Unable to publish')}`),
   });
 
   const unpublishMutation = useMutation({
@@ -215,6 +231,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       refetchActiveArticle();
       setBannerMsg('Document moved to Draft & removed from Assistant index.');
     },
+    onError: (err) => setBannerMsg(`Unpublish failed: ${formatMutationError(err, 'Unable to unpublish')}`),
   });
 
   const archiveArticleMutation = useMutation({
@@ -225,15 +242,21 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       setSelectedArticleSlug(null);
       setBannerMsg('Document archived.');
     },
+    onError: (err) => setBannerMsg(`Archive failed: ${formatMutationError(err, 'Unable to archive')}`),
   });
 
   const deleteArticleMutation = useMutation({
     mutationFn: async (id: number) => panelApi.delete(`/km/articles/${id}/`),
     onSuccess: () => {
+      setConfirmDeleteArticle(null);
       qc.invalidateQueries({ queryKey: ['km-articles'] });
       qc.invalidateQueries({ queryKey: ['km-dashboard'] });
       setSelectedArticleSlug(null);
       setBannerMsg('Document deleted.');
+    },
+    onError: (err) => {
+      setConfirmDeleteArticle(null);
+      setBannerMsg(`Error: Delete failed (${formatMutationError(err, 'Unable to delete')})`);
     },
   });
 
@@ -246,6 +269,29 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       refetchActiveArticle();
       setBannerMsg('Document verification date updated.');
     },
+    onError: (err) => setBannerMsg(`Verify failed: ${formatMutationError(err, 'Unable to verify')}`),
+  });
+
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async (id: number) =>
+      (await panelApi.post<{ is_favorited: boolean }>(`/km/articles/${id}/toggle_favorite/`)).data,
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['km-articles'] });
+      refetchActiveArticle();
+      setBannerMsg(res.is_favorited ? 'Added article to favorites.' : 'Removed article from favorites.');
+    },
+    onError: (err) => setBannerMsg(`Favorite update failed: ${formatMutationError(err, 'Unable to update favorite')}`),
+  });
+
+  const restoreRevisionMutation = useMutation({
+    mutationFn: async ({ id, revisionId }: { id: number; revisionId: number }) =>
+      (await panelApi.post<{ success: boolean; version: number }>(`/km/articles/${id}/restore_revision/`, { revision_id: revisionId })).data,
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['km-articles'] });
+      refetchActiveArticle();
+      setBannerMsg(`Restored draft snapshot as v${res.version}.`);
+    },
+    onError: (err) => setBannerMsg(`Revision restore failed: ${formatMutationError(err, 'Unable to restore revision')}`),
   });
 
   const extractDocMutation = useMutation({
@@ -287,6 +333,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
         qc.invalidateQueries({ queryKey: ['km-documents'] });
       }
     },
+    onError: (err) => setBannerMsg(`Error: Extract failed (${formatMutationError(err, 'Unable to extract document')})`),
   });
 
   const approveDocToArticleMutation = useMutation({
@@ -313,6 +360,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
         `Approved & published "${res?.article?.title}" (${res?.index?.chunks_indexed ?? 0} total chunks indexed).`
       );
     },
+    onError: (err) => setBannerMsg(`Error: Approval failed (${formatMutationError(err, 'Unable to approve document')})`),
   });
 
   const updateGapMutation = useMutation({
@@ -321,7 +369,9 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['km-gaps'] });
       qc.invalidateQueries({ queryKey: ['km-dashboard'] });
+      setBannerMsg('Knowledge gap status updated.');
     },
+    onError: (err) => setBannerMsg(`Error: Gap update failed (${formatMutationError(err, 'Unable to update gap')})`),
   });
 
   const draftQaFromGapMutation = useMutation({
@@ -336,6 +386,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       qc.invalidateQueries({ queryKey: ['km-dashboard'] });
       setBannerMsg('Draft Predefined Q&A created in Q&A Bank (pending Admin Approval).');
     },
+    onError: (err) => setBannerMsg(`Error: Draft Q&A failed (${formatMutationError(err, 'Unable to draft Q&A')})`),
   });
 
   const ingestUrlMutation = useMutation({
@@ -366,6 +417,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       qc.invalidateQueries({ queryKey: ['km-conflicts'] });
       setBannerMsg(`Extracted URL "${res.title}" as draft for review.`);
     },
+    onError: (err) => setBannerMsg(`Error: URL ingest failed (${formatMutationError(err, 'Unable to fetch URL')})`),
   });
 
   const evaluateMutation = useMutation({
@@ -376,33 +428,23 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
         `Benchmark Complete: ${report.passed_cases}/${report.total_cases} passed (${Math.round(report.answer_correctness_rate * 100)}% correctness, ${Math.round(report.hallucination_rate * 100)}% hallucinations).`
       );
     },
+    onError: (err) => setBannerMsg(`Error: Benchmark failed (${formatMutationError(err, 'Unable to run benchmark')})`),
   });
 
   const saveAiConfigMutation = useMutation({
     mutationFn: async () => {
       const payload: Record<string, unknown> = {
-        provider: aiForm.provider,
-        model_name: aiForm.model_name,
-        api_endpoint: aiForm.api_endpoint || '',
-        temperature: aiForm.temperature,
-        max_tokens: aiForm.max_tokens,
-        timeout_seconds: aiForm.timeout_seconds,
-        enable_streaming: aiForm.enable_streaming,
         confidence_threshold: aiForm.confidence_threshold ?? 0.42,
         enable_hinglish: aiForm.enable_hinglish ?? true,
-        system_instructions: aiForm.system_instructions,
       };
-      if (newApiKey.trim()) {
-        payload.api_key = newApiKey.trim();
-      }
       return (await panelApi.patch<KMAIConfig>('/km/ai-config/', payload)).data;
     },
     onSuccess: (saved) => {
-      setNewApiKey('');
       setAiForm(saved);
       qc.invalidateQueries({ queryKey: ['km-ai-config'] });
-      setBannerMsg('AI provider & retrieval settings saved securely on backend.');
+      setBannerMsg('KB matching rules saved on backend.');
     },
+    onError: (err) => setBannerMsg(`Error: Save rules failed (${formatMutationError(err, 'Unable to save matching rules')})`),
   });
 
   const filteredArticles = useMemo(() => {
@@ -460,18 +502,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
         </div>
       </div>
 
-      {bannerMsg && (
-        <div className="px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs text-slate-800 flex items-center justify-between">
-          <span>{bannerMsg}</span>
-          <button
-            type="button"
-            onClick={() => setBannerMsg(null)}
-            className="text-[#0062E3] font-semibold"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      {bannerMsg && <AlertBanner message={bannerMsg} onDismiss={() => setBannerMsg(null)} />}
 
       {/* Admin Sub-Navigation */}
       <div className="flex flex-wrap gap-1 border-b border-slate-200 pb-2 text-xs">
@@ -487,7 +518,7 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
           { key: 'playbooks', label: 'Playbooks', icon: FileText },
           { key: 'faqs', label: 'FAQs & Use Cases', icon: HelpCircle },
           { key: 'gaps', label: `Knowledge Gaps (${dashboard?.open_gaps_count ?? gaps.filter((g) => g.status === 'open').length})`, icon: MessageSquareWarning },
-          ...(can('km.manage') ? [{ key: 'ai-settings', label: 'AI Model Settings', icon: Cpu }] : []),
+          ...(can('km.manage') ? [{ key: 'ai-settings', label: 'KB Matching Rules', icon: Cpu }] : []),
         ].map((t) => {
           const Icon = t.icon;
           const active = section === t.key && !isCreatingNew && !editingArticle && !selectedArticleSlug;
@@ -562,18 +593,15 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
                 </PanelButton>
               )}
               {can('km.delete') && (
-                <button
+                <PanelButton
                   type="button"
-                  onClick={() => {
-                    if (window.confirm(`Delete "${activeArticle.title}"?`)) {
-                      deleteArticleMutation.mutate(activeArticle.id);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setConfirmDeleteArticle(activeArticle)}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete</span>
-                </button>
+                </PanelButton>
               )}
             </div>
           </div>
@@ -584,10 +612,21 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
             onPublish={() => publishMutation.mutate(activeArticle.id)}
             onUnpublish={() => unpublishMutation.mutate(activeArticle.id)}
             onVerify={(days) => verifyMutation.mutate({ id: activeArticle.id, days })}
-            onToggleFavorite={() => {}}
+            onToggleFavorite={() => toggleFavoriteMutation.mutate(activeArticle.id)}
             onSelectRelated={(slug) => setSelectedArticleSlug(slug)}
-            onRestoreRevision={async () => {}}
-            onCompareRevisions={() => {}}
+            onRestoreRevision={async (revId) => {
+              await restoreRevisionMutation.mutateAsync({ id: activeArticle.id, revisionId: revId });
+            }}
+            onCompareRevisions={async (v1, v2) => {
+              try {
+                const res = await panelApi.get<{ v1: any; v2: any }>(
+                  `/km/articles/${activeArticle.id}/compare_revisions/?v1=${v1}&v2=${v2}`
+                );
+                return res.data;
+              } catch (err) {
+                setBannerMsg(`Revision comparison failed: ${formatMutationError(err, 'Unable to compare revisions')}`);
+              }
+            }}
           />
         </div>
       )}
@@ -1070,17 +1109,17 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
         </PanelCard>
       )}
 
-      {/* SECTION 5: BACKEND AI MODEL & RAG CONFIGURATION */}
+      {/* SECTION 5: LOCAL KB MATCHING & THRESHOLD SETTINGS (NO EXTERNAL AI) */}
       {!isCreatingNew && !editingArticle && !selectedArticleSlug && section === 'ai-settings' && can('km.manage') && (
         <PanelCard className="p-5 space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#0062E3]" />
-                <span>AI Provider &amp; Generation Settings</span>
+                <span>Knowledge Base Matching &amp; Gap Thresholds</span>
               </h3>
               <p className="text-[11px] text-slate-500">
-                API keys are encrypted and stored strictly on the Django backend.
+                Answers strictly from Prebuilt Q&amp;As and verified local KDR Knowledge Base records (external LLMs disabled). Unmatched questions are automatically flagged in Knowledge Gaps.
               </p>
             </div>
             <PanelButton
@@ -1090,126 +1129,36 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
               onClick={() => saveAiConfigMutation.mutate()}
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{saveAiConfigMutation.isPending ? 'Saving...' : 'Save AI Config'}</span>
+              <span>{saveAiConfigMutation.isPending ? 'Saving...' : 'Save Matching Settings'}</span>
             </PanelButton>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">AI Provider</label>
-              <select
-                value={aiForm.provider || 'rag_synthesizer'}
-                onChange={(e) =>
-                  setAiForm({ ...aiForm, provider: e.target.value as KMAIConfig['provider'] })
-                }
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white"
-              >
-                <option value="rag_synthesizer">KDR Grounded RAG Synthesizer (Built-In)</option>
-                <option value="gemini">Google Gemini API</option>
-                <option value="openai">OpenAI Compatible API</option>
-                <option value="anthropic">Anthropic Claude API</option>
-                <option value="ollama">Local Ollama / Self-Hosted LLM</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Model Identifier</label>
-              <input
-                type="text"
-                value={aiForm.model_name || ''}
-                onChange={(e) => setAiForm({ ...aiForm, model_name: e.target.value })}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200 font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                Backend API Key {aiConfig?.has_api_key ? '(Encrypted Key Saved)' : '(Optional)'}
-              </label>
-              <input
-                type="password"
-                value={newApiKey}
-                onChange={(e) => setNewApiKey(e.target.value)}
-                placeholder="Paste new API key to update..."
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Temperature (0.0 – 1.0)</label>
-              <input
-                type="number"
-                step="0.1"
-                min={0}
-                max={1}
-                value={aiForm.temperature ?? 0.2}
-                onChange={(e) => setAiForm({ ...aiForm, temperature: Number(e.target.value) })}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Max Response Tokens</label>
-              <input
-                type="number"
-                value={aiForm.max_tokens ?? 1800}
-                onChange={(e) => setAiForm({ ...aiForm, max_tokens: Number(e.target.value) })}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Timeout (Seconds)</label>
-              <input
-                type="number"
-                value={aiForm.timeout_seconds ?? 25}
-                onChange={(e) => setAiForm({ ...aiForm, timeout_seconds: Number(e.target.value) })}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Confidence Threshold (0.1 – 0.9)</label>
-              <input
-                type="number"
-                step="0.05"
-                min={0.1}
-                max={0.9}
-                value={aiForm.confidence_threshold ?? 0.42}
-                onChange={(e) => setAiForm({ ...aiForm, confidence_threshold: Number(e.target.value) })}
-                className="w-full px-2.5 py-1.5 rounded border border-slate-200"
-              />
-            </div>
-            <div className="flex items-center gap-2 pt-5">
-              <input
-                id="km-enable-hinglish"
-                type="checkbox"
-                checked={aiForm.enable_hinglish ?? true}
-                onChange={(e) => setAiForm({ ...aiForm, enable_hinglish: e.target.checked })}
-              />
-              <label htmlFor="km-enable-hinglish" className="text-[11px] font-medium text-slate-700">
-                Enable Hinglish Query Normalization
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">System Instructions</label>
-            <textarea
-              rows={3}
-              value={aiForm.system_instructions || ''}
-              onChange={(e) => setAiForm({ ...aiForm, system_instructions: e.target.value })}
-              className="w-full px-3 py-2 rounded border border-slate-200"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <KDRInput
+              label="Confidence Threshold (0.1 – 0.9)"
+              type="number"
+              step="0.05"
+              min={0.1}
+              max={0.9}
+              value={aiForm.confidence_threshold ?? 0.42}
+              onChange={(e) => setAiForm({ ...aiForm, confidence_threshold: Number(e.target.value) })}
             />
+            <div className="pt-2">
+              <KDRSwitch
+                checked={aiForm.enable_hinglish ?? true}
+                onChange={(val) => setAiForm({ ...aiForm, enable_hinglish: val })}
+                label="Enable Hinglish Query Normalization"
+              />
+            </div>
           </div>
 
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap gap-6 text-[11px] text-slate-600">
             <span>
-              Total Assistant Requests: <strong className="text-slate-900">{aiConfig?.total_requests ?? 0}</strong>
-            </span>
-            <span>
-              Total Tokens Tracked: <strong className="text-slate-900">{aiConfig?.total_tokens_used ?? 0}</strong>
+              Total Q&amp;A / KB Lookups: <strong className="text-slate-900">{aiConfig?.total_requests ?? 0}</strong>
             </span>
             <span>
               Indexed Chunks: <strong className="text-slate-900">{aiConfig?.total_chunks_indexed ?? 0}</strong>
             </span>
-            {aiConfig?.last_error && (
-              <span className="text-rose-600 font-mono">Last error: {aiConfig.last_error}</span>
-            )}
           </div>
         </PanelCard>
       )}
@@ -1223,6 +1172,19 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
       {!isCreatingNew && !editingArticle && !selectedArticleSlug && section === 'conflicts' && (
         <KMConflictsTab onNotify={(m) => setBannerMsg(m)} />
       )}
+
+      <KDRConfirmDialog
+        isOpen={Boolean(confirmDeleteArticle)}
+        title="Delete Knowledge Article"
+        message={`Permanently delete "${confirmDeleteArticle?.title}" from Knowledge Hub?`}
+        confirmLabel="Delete Article"
+        danger
+        loading={deleteArticleMutation.isPending}
+        onCancel={() => setConfirmDeleteArticle(null)}
+        onConfirm={() => {
+          if (confirmDeleteArticle) deleteArticleMutation.mutate(confirmDeleteArticle.id);
+        }}
+      />
     </div>
   );
 };

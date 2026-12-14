@@ -10,7 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { KMArticle, KMCollection, KMProductSlug, KMRecordType } from './types';
-import { PanelButton, PanelCard } from '../../components/ui/Primitives';
+import { KMMessageMarkdown } from './KMMessageMarkdown';
+import { AlertBanner, PanelButton, PanelCard } from '../../components/ui/Primitives';
 
 interface KMEditorProps {
   initialArticle?: KMArticle | null;
@@ -49,6 +50,7 @@ export const KMEditor: React.FC<KMEditorProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showRevisions, setShowRevisions] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   // Auto-slug on title change if slug is empty or matches previous slug pattern
   const handleTitleChange = (newTitle: string) => {
@@ -71,9 +73,10 @@ export const KMEditor: React.FC<KMEditorProps> = ({
 
   const handleSaveAction = async (andPublish = false) => {
     if (!title.trim()) {
-      alert('Article title is required.');
+      setValidationError('Error: Article title is required before saving.');
       return;
     }
+    setValidationError(null);
     setIsSaving(true);
     try {
       const tags = tagsInput
@@ -119,7 +122,41 @@ export const KMEditor: React.FC<KMEditorProps> = ({
 
   return (
     <div className="space-y-6">
+      {validationError && (
+        <AlertBanner message={validationError} variant="error" onDismiss={() => setValidationError(null)} />
+      )}
       {/* Top Action Bar */}
+      {showRevisions && initialArticle && (
+        <PanelCard className="p-4 space-y-2 bg-slate-50 border-slate-200">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-900">
+              Revision History ({initialArticle.revisions?.length || 0})
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowRevisions(false)}
+              className="text-[11px] text-[#0062E3] hover:underline"
+            >
+              Close
+            </button>
+          </div>
+          <div className="divide-y divide-slate-200 max-h-48 overflow-y-auto bg-white rounded border border-slate-200">
+            {(initialArticle.revisions || []).map((rev) => (
+              <div key={rev.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-mono font-semibold text-[#0062E3] mr-2">v{rev.version}</span>
+                  <span className="font-medium text-slate-800">{rev.title}</span>
+                  {rev.change_summary && <span className="text-slate-500 ml-2">— {rev.change_summary}</span>}
+                </div>
+                <span className="text-[11px] text-slate-400 shrink-0">
+                  {rev.created_at ? rev.created_at.slice(0, 16).replace('T', ' ') : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        </PanelCard>
+      )}
+
       <PanelCard className="p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -382,7 +419,7 @@ export const KMEditor: React.FC<KMEditorProps> = ({
                   <div className="text-[10px] font-mono uppercase text-slate-400 mb-2 border-b pb-1">
                     Live Document Preview
                   </div>
-                  <pre className="whitespace-pre-wrap font-sans text-xs text-slate-700">{content}</pre>
+                  <KMMessageMarkdown content={content || '*Nothing written yet.*'} />
                 </div>
               )}
             </div>

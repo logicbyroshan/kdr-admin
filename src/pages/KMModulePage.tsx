@@ -10,11 +10,13 @@ export const KMModulePage: React.FC = () => {
 
   const [mode, setMode] = useState<'assistant' | 'admin'>('assistant');
   const [adminInitialSection, setAdminInitialSection] = useState<'overview' | 'ai-settings' | 'browse'>('overview');
+  const [adminProductFilter, setAdminProductFilter] = useState<string | undefined>(undefined);
 
   if (mode === 'admin' && canManageKM) {
     return (
       <KMAdminWorkspace
         initialSection={adminInitialSection}
+        initialProductFilter={adminProductFilter}
         onReturnToAssistant={() => setMode('assistant')}
       />
     );
@@ -22,9 +24,10 @@ export const KMModulePage: React.FC = () => {
 
   return (
     <KMAssistantWorkspace
-      onOpenKnowledgeAdmin={(section = 'overview') => {
+      onOpenKnowledgeAdmin={(section = 'overview', productFilter) => {
         if (!canManageKM) return;
         setAdminInitialSection(section);
+        setAdminProductFilter(productFilter);
         setMode('admin');
       }}
     />
