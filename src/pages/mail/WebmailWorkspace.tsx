@@ -462,17 +462,9 @@ export const WebmailWorkspace: React.FC<WebmailWorkspaceProps> = ({
           >
             {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
           </button>
-          <div className="flex items-center gap-2 pr-2">
-            <div className="w-7 h-7 rounded-lg bg-[#0062E3] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-              M
-            </div>
-            <div className="hidden sm:block">
-              <span className="text-xs font-bold text-slate-900 block leading-tight">KDR Mail</span>
-              <span className="text-[10px] font-mono text-slate-400 block leading-tight">
-                {currentMailbox ? currentMailbox.email : `Unified (${mailboxes.length} accounts)`}
-              </span>
-            </div>
-          </div>
+          <span className="hidden sm:inline text-xs font-medium text-slate-600">
+            {currentMailbox ? currentMailbox.email : `All Mailboxes (${mailboxes.length})`}
+          </span>
         </div>
 
         {/* Center Gmail Search Bar + Advanced Filter Popover */}

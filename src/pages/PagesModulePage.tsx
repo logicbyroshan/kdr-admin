@@ -223,7 +223,6 @@ export const PagesModulePage: React.FC = () => {
     <div className="space-y-4">
       <PageHeader
         title="Pages"
-        subtitle="Manage site pages (Home, About, Policy), Homepage section blocks, Blog articles, and showcase collections."
         actions={
           activeTab === 'pages' &&
           can('cms.edit') && (

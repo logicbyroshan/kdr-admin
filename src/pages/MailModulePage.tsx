@@ -6,12 +6,10 @@ import {
   FileText,
   Inbox,
   KeyRound,
-  Mail,
   PenSquare,
   Plus,
   Save,
   Send,
-  ShieldCheck,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -238,25 +236,11 @@ export const MailModulePage: React.FC = () => {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[11px] font-medium border ${
-              dashboard?.domain_health?.dns_all_passed
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-slate-100 text-slate-700 border-slate-200'
-            }`}
-            title="Mail Server Hostname"
-          >
-            <Mail className="w-3 h-3 text-[#0062E3]" />
-            <span className="font-mono">{dashboard?.domain_health?.mail_host || 'mail.kdrsoftwares.in'}</span>
-            {dashboard?.domain_health?.dns_all_passed && <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />}
-          </span>
-          {can('mail.send') && (
-            <PanelButton type="button" size="sm" onClick={() => openCompose()}>
-              <PenSquare className="w-3.5 h-3.5" /> Compose
-            </PanelButton>
-          )}
-        </div>
+        {activeTab !== 'webmail' && can('mail.send') && (
+          <PanelButton type="button" size="sm" onClick={() => openCompose()}>
+            <PenSquare className="w-3.5 h-3.5" /> Compose
+          </PanelButton>
+        )}
       </div>
 
       {bannerMsg && <AlertBanner message={bannerMsg} onDismiss={() => setBannerMsg(null)} />}

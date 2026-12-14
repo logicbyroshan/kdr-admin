@@ -174,14 +174,9 @@ export const AdminShell: React.FC = () => {
                 <img src="/logo-sm.webp" alt="KDR" className="w-full h-full object-contain" />
               </div>
               {!isNarrow && (
-                <div className="min-w-0">
-                  <span className="text-xs font-semibold text-white block truncate tracking-tight leading-tight">
-                    KDR Softwares
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-400 block truncate leading-tight mt-0.5">
-                    {import.meta.env.VITE_ADMIN_DOMAIN || 'admin.kdrsoftwares.in'}
-                  </span>
-                </div>
+                <span className="text-xs font-semibold text-white block truncate tracking-tight leading-tight">
+                  KDR Softwares
+                </span>
               )}
             </div>
 

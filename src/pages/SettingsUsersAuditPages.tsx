@@ -86,10 +86,7 @@ export const SettingsSecurityPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Settings"
-        subtitle="Manage organization contact settings, personal credentials, TOTP 2FA, and global security policies."
-      />
+      <PageHeader title="Settings" />
 
       {msg && <AlertBanner message={msg} onDismiss={() => setMsg(null)} />}
 
@@ -577,7 +574,6 @@ export const UsersPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="User Management"
-        subtitle="Manage panel team accounts, custom roles, granular permissions, and product data scopes."
         actions={
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
             <button
@@ -1278,10 +1274,7 @@ export const AuditLogsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Audit Logs"
-        subtitle="Immutable record of authentication events, CMS publishes, role updates, and sensitive exports."
-      />
+      <PageHeader title="Audit Logs" />
 
       <PanelCard className="p-4 flex flex-wrap gap-3 items-center">
         <div className="flex-1 min-w-[220px]">

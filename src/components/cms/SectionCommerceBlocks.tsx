@@ -161,14 +161,9 @@ export const SectionPricingManager: React.FC<SectionPricingManagerProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">
-            {title || `${scope.charAt(0).toUpperCase() + scope.slice(1)} Pricing Tiers (${scopedPlans.length})`}
-          </h3>
-          <p className="text-xs text-slate-500">
-            Manage commercial plans displayed on your public {scope} pages.
-          </p>
-        </div>
+        <h3 className="text-sm font-semibold text-slate-900">
+          {title || `${scope.charAt(0).toUpperCase() + scope.slice(1)} Pricing Tiers (${scopedPlans.length})`}
+        </h3>
         {can('cms.edit') && (
           <PanelButton
             type="button"
@@ -464,14 +459,9 @@ export const SectionFAQManager: React.FC<SectionFAQManagerProps> = ({ category, 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">
-            {title || `${category.charAt(0).toUpperCase() + category.slice(1)} FAQs (${faqs.length})`}
-          </h3>
-          <p className="text-xs text-slate-500">
-            Frequently asked questions displayed inside the {category} section.
-          </p>
-        </div>
+        <h3 className="text-sm font-semibold text-slate-900">
+          {title || `${category.charAt(0).toUpperCase() + category.slice(1)} FAQs (${faqs.length})`}
+        </h3>
       </div>
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}

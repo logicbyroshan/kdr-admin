@@ -240,7 +240,6 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
     <div className="space-y-5">
       <PageHeader
         title="Products"
-        subtitle="Manage KDR Softwares SaaS products, capabilities, roadmap items, and UI screenshots."
         actions={
           can('cms.edit') && (
             <PanelButton
@@ -769,8 +768,7 @@ const ServicesOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Engineering Services"
-        subtitle="Manage custom development, business tech solutions, and software maintenance offerings."
+        title="Services"
         actions={
           can('cms.edit') && (
             <PanelButton
@@ -1082,7 +1080,7 @@ export const ProductsPage: React.FC = () => {
   if (tab === 'overview') return <ProductsOverview tabStrip={strip} />;
   return (
     <div className="space-y-4">
-      <PageHeader title="Products" subtitle="Pricing tiers and FAQs for the Products section." />
+      <PageHeader title="Products" />
       {strip}
       {tab === 'pricing' ? (
         <SectionPricingManager scope="products" products={products} title="Products Section Pricing" />
@@ -1103,7 +1101,7 @@ export const ServicesPage: React.FC = () => {
   if (tab === 'overview') return <ServicesOverview tabStrip={strip} />;
   return (
     <div className="space-y-4">
-      <PageHeader title="Engineering Services" subtitle="Pricing tiers and FAQs for the Services section." />
+      <PageHeader title="Services" />
       {strip}
       {tab === 'pricing' ? (
         <SectionPricingManager scope="services" title="Services Section Pricing" />
@@ -1243,7 +1241,6 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
     <div className="space-y-4">
       <PageHeader
         title="Tools"
-        subtitle="Manage utility tools (CorelMate, PDFsMate, TaskMate, FolderMate), pricing tiers, and FAQs."
         actions={
           can('cms.edit') && (
             <PanelButton type="button" size="sm" onClick={() => startNewTool()}>
@@ -1493,7 +1490,7 @@ export const ToolsPage: React.FC = () => {
   if (tab === 'overview') return <ToolsOverview tabStrip={strip} />;
   return (
     <div className="space-y-4">
-      <PageHeader title="Tools" subtitle="Pricing tiers and FAQs for the Tools section." />
+      <PageHeader title="Tools" />
       {strip}
       {tab === 'pricing' ? (
         <SectionPricingManager scope="tools" title="Tools Section Pricing" />

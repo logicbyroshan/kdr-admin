@@ -15,10 +15,7 @@ export const CampaignsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Email Campaigns"
-        subtitle="Permission-based outreach broadcasts synced with opted-in contacts and verified templates."
-      />
+      <PageHeader title="Email Campaigns" />
 
       {bannerMsg && <AlertBanner message={bannerMsg} onDismiss={() => setBannerMsg(null)} />}
 

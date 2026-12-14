@@ -183,7 +183,6 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
       {!embedded ? (
         <PageHeader
           title="Blog & Articles"
-          subtitle="Author implementation guides with HTML sanitization, SEO metadata, scheduling, and revision rollback."
           actions={
             can('blog.edit') && (
               <PanelButton

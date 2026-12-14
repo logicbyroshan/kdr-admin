@@ -463,14 +463,9 @@ export const KMAdminWorkspace: React.FC<KMAdminWorkspaceProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-[#0062E3]" />
-            <span>Back to Knowledge Assistant</span>
+            <span>Back to Knowledge Hub</span>
           </button>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Knowledge Management Administration</h2>
-            <p className="text-[11px] text-slate-500">
-              Maintain verified company &amp; product knowledge, review uploaded files, and configure AI synthesis.
-            </p>
-          </div>
+          <h2 className="text-base font-bold text-slate-900">Knowledge Management</h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

@@ -6,10 +6,7 @@ import {
   Copy,
   Database,
   Edit3,
-  Layers,
   MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
   Pin,
   PinOff,
   Plus,
@@ -17,7 +14,6 @@ import {
   RotateCcw,
   Search,
   Send,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -62,7 +58,6 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
   const canManageKM =
     can('km.edit') || can('km.manage') || can('km.approve') || can('km.publish');
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [productContext, setProductContext] = useState<KMProductContextKey>('all');
   const [languagePref, setLanguagePref] = useState<'auto' | 'en' | 'hi_en'>('auto');
@@ -437,28 +432,17 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
 
   return (
     <div className="flex h-[calc(100vh-112px)] min-h-[640px] bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-      {/* AREA 1: MINIMAL GPT-STYLE CONVERSATION SIDEBAR */}
-      {sidebarOpen && (
-        <aside className="w-64 lg:w-72 shrink-0 border-r border-slate-200 bg-slate-50/70 flex flex-col">
-          <div className="p-3 border-b border-slate-200/80 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={handleNewChat}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#0062E3] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>New Chat</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(false)}
-                className="p-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-900"
-                title="Collapse sidebar"
-              >
-                <PanelLeftClose className="w-4 h-4" />
-              </button>
-            </div>
+      {/* AREA 1: MINIMAL CONVERSATION SIDEBAR */}
+      <aside className="w-64 lg:w-72 shrink-0 border-r border-slate-200 bg-slate-50/70 flex flex-col">
+        <div className="p-3 border-b border-slate-200/80 space-y-2.5">
+          <button
+            type="button"
+            onClick={handleNewChat}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-[#0062E3] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Chat</span>
+          </button>
 
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -536,83 +520,46 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
             )}
           </div>
         </aside>
-      )}
 
-      {/* AREA 2 & 3: MAIN CONVERSATION CANVAS + TOP PRODUCT CONTEXT SWITCHER */}
+      {/* AREA 2 & 3: MAIN CONVERSATION CANVAS + TOP PRODUCT SELECTOR */}
       <div className="flex-1 min-w-0 flex flex-col bg-white">
-        {/* Top Product Switcher Header */}
+        {/* Top Bar with Product & Language Dropdowns */}
         <header className="px-4 py-2.5 border-b border-slate-200/90 flex flex-wrap items-center justify-between gap-2 bg-white sticky top-0 z-10">
-          <div className="flex items-center gap-2 overflow-x-auto">
-            {!sidebarOpen && (
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 mr-1"
-                title="Open sidebar"
-              >
-                <PanelLeftOpen className="w-4 h-4" />
-              </button>
-            )}
+          <h3 className="text-xs font-semibold text-slate-800">{currentProductMeta.label}</h3>
 
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-              {PRODUCT_OPTIONS.map((p) => {
-                const active = productContext === p.key;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    onClick={() => handleProductSwitch(p.key)}
-                    title={p.shortDesc}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                      active
-                        ? 'bg-black text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-slate-600">
+            <select
+              aria-label="Select product"
+              value={productContext}
+              onChange={(e) => handleProductSwitch(e.target.value as KMProductContextKey)}
+              className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:border-[#0062E3] focus:outline-none"
+            >
+              {PRODUCT_OPTIONS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
             <select
               aria-label="Language Preference"
               value={languagePref}
               onChange={(e) => setLanguagePref(e.target.value as 'auto' | 'en' | 'hi_en')}
-              className="px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] text-slate-700"
+              className="px-2 py-1 rounded-md border border-slate-200 bg-white text-xs text-slate-700"
             >
               <option value="auto">Auto (EN / Hinglish)</option>
               <option value="en">English</option>
               <option value="hi_en">Hinglish</option>
             </select>
-            <div className="hidden xl:flex items-center gap-1.5 text-slate-400">
-              <Sparkles className="w-3.5 h-3.5 text-[#0062E3]" />
-              <span>KDR Knowledge Assistant</span>
-            </div>
           </div>
         </header>
 
         {/* Scrollable Conversation Area */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
           {!selectedConversationId && !pendingUserQuestion ? (
-            /* LARGE INITIAL WELCOME SCREEN */
-            <div className="max-w-5xl mx-auto min-h-full flex flex-col items-center justify-center text-center space-y-5 py-6">
-              <div className="space-y-2.5">
-                <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-[#0062E3] flex items-center justify-center mx-auto">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                  Welcome to KDR Knowledge Assistant
-                </h2>
-                <p className="text-sm text-slate-500 max-w-2xl mx-auto">
-                  Ask anything about KDR products, services, features, pricing, technical configuration or business operations.
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">
-                  <Layers className="w-3 h-3 text-[#0062E3]" />
-                  <span>Active Context: {currentProductMeta.label}</span>
-                </div>
+            /* INITIAL Q&A LOOKUP SCREEN */
+            <div className="max-w-5xl mx-auto space-y-5 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-slate-900">Product Knowledge &amp; Q&amp;As</h2>
               </div>
 
               {/* Prebuilt Product Q&As (Primary calling-team lookup) */}
@@ -704,7 +651,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
 
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-400">
-                        <span>{PRODUCT_OPTIONS.find((p) => p.key === msg.resolved_product)?.label || 'KDR Assistant'}</span>
+                        <span>{PRODUCT_OPTIONS.find((p) => p.key === msg.resolved_product)?.label || 'KDR Softwares'}</span>
                         {msg.intent && (
                           <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">
                             {msg.intent}
@@ -952,9 +899,6 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
                 <Send className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-[10px] text-slate-400 text-center mt-1.5">
-              Grounded in verified KDR Softwares knowledge. Verify unreleased roadmap items before external commitment.
-            </p>
           </div>
         </div>
       </div>
