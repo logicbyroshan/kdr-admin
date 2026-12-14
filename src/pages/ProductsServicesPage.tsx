@@ -6,7 +6,7 @@ import { panelApi, PUBLIC_SITE_URL } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SectionFAQManager, SectionPricingManager } from '../components/cms/SectionCommerceBlocks';
 import { KDRConfirmDialog, KDRInput, KDRSelect, KDRSwitch, KDRTextarea } from '../components/ui/FormControls';
-import { AlertBanner, EmptyState, PageHeader, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface ProductItem {
   id: number;
@@ -237,42 +237,38 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Products"
-        actions={
-          can('cms.edit') && (
-            <PanelButton
-              type="button"
-              size="sm"
-              onClick={() =>
-                selectProduct(
-                  {
-                    id: 0,
-                    name: '',
-                    slug: '',
-                    tagline: '',
-                    short_description: '',
-                    full_description: '',
-                    status: 'active',
-                    product_url: '',
-                    accent_color: '#0062E3',
-                    is_featured: true,
-                    is_published: true,
-                    display_order: products.length + 1,
-                    features: [],
-                  },
-                  true
-                )
-              }
-            >
-              <Plus className="w-3.5 h-3.5" /> New Product
-            </PanelButton>
-          )
-        }
-      />
-
-      {tabStrip}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+        {tabStrip}
+        {can('cms.edit') && (
+          <PanelButton
+            type="button"
+            size="sm"
+            onClick={() =>
+              selectProduct(
+                {
+                  id: 0,
+                  name: '',
+                  slug: '',
+                  tagline: '',
+                  short_description: '',
+                  full_description: '',
+                  status: 'active',
+                  product_url: '',
+                  accent_color: '#0062E3',
+                  is_featured: true,
+                  is_published: true,
+                  display_order: products.length + 1,
+                  features: [],
+                },
+                true
+              )
+            }
+          >
+            <Plus className="w-3.5 h-3.5" /> New Product
+          </PanelButton>
+        )}
+      </div>
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
@@ -766,38 +762,34 @@ const ServicesOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
   });
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Services"
-        actions={
-          can('cms.edit') && (
-            <PanelButton
-              type="button"
-              size="sm"
-              onClick={() =>
-                selectService(
-                  {
-                    id: 0,
-                    name: '',
-                    slug: '',
-                    short_description: '',
-                    full_description: '',
-                    icon_name: 'Code2',
-                    display_order: services.length + 1,
-                    is_active: true,
-                    benefits: [],
-                  },
-                  true
-                )
-              }
-            >
-              <Plus className="w-3.5 h-3.5" /> New Service
-            </PanelButton>
-          )
-        }
-      />
-
-      {tabStrip}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+        {tabStrip}
+        {can('cms.edit') && (
+          <PanelButton
+            type="button"
+            size="sm"
+            onClick={() =>
+              selectService(
+                {
+                  id: 0,
+                  name: '',
+                  slug: '',
+                  short_description: '',
+                  full_description: '',
+                  icon_name: 'Code2',
+                  display_order: services.length + 1,
+                  is_active: true,
+                  benefits: [],
+                },
+                true
+              )
+            }
+          >
+            <Plus className="w-3.5 h-3.5" /> New Service
+          </PanelButton>
+        )}
+      </div>
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
@@ -1040,8 +1032,13 @@ const SectionTabStrip: React.FC<{
   active: SectionSubTab;
   onChange: (tab: SectionSubTab) => void;
   mainLabel: string;
-}> = ({ active, onChange, mainLabel }) => (
-  <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2.5 text-xs">
+  bordered?: boolean;
+}> = ({ active, onChange, mainLabel, bordered = false }) => (
+  <div
+    className={`flex flex-wrap items-center gap-1.5 text-xs ${
+      bordered ? 'border-b border-slate-200 pb-2.5' : ''
+    }`}
+  >
     {[
       { key: 'overview' as const, label: mainLabel },
       { key: 'pricing' as const, label: 'Pricing Section' },
@@ -1076,12 +1073,12 @@ export const ProductsPage: React.FC = () => {
     queryKey: ['panel-products'],
     queryFn: async () => (await panelApi.get<ProductItem[]>('/products/')).data,
   });
-  const strip = <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Products & Specs (${products.length})`} />;
-  if (tab === 'overview') return <ProductsOverview tabStrip={strip} />;
+  if (tab === 'overview') {
+    return <ProductsOverview tabStrip={<SectionTabStrip active={tab} onChange={setTab} mainLabel={`Products & Specs (${products.length})`} />} />;
+  }
   return (
     <div className="space-y-4">
-      <PageHeader title="Products" />
-      {strip}
+      <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Products & Specs (${products.length})`} bordered />
       {tab === 'pricing' ? (
         <SectionPricingManager scope="products" products={products} title="Products Section Pricing" />
       ) : (
@@ -1097,12 +1094,12 @@ export const ServicesPage: React.FC = () => {
     queryKey: ['panel-services'],
     queryFn: async () => (await panelApi.get<ServiceItem[]>('/services/')).data,
   });
-  const strip = <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Services & Benefits (${services.length})`} />;
-  if (tab === 'overview') return <ServicesOverview tabStrip={strip} />;
+  if (tab === 'overview') {
+    return <ServicesOverview tabStrip={<SectionTabStrip active={tab} onChange={setTab} mainLabel={`Services & Benefits (${services.length})`} />} />;
+  }
   return (
     <div className="space-y-4">
-      <PageHeader title="Services" />
-      {strip}
+      <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Services & Benefits (${services.length})`} bordered />
       {tab === 'pricing' ? (
         <SectionPricingManager scope="services" title="Services Section Pricing" />
       ) : (
@@ -1239,17 +1236,14 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Tools"
-        actions={
-          can('cms.edit') && (
-            <PanelButton type="button" size="sm" onClick={() => startNewTool()}>
-              <Plus className="w-3.5 h-3.5" /> New Tool
-            </PanelButton>
-          )
-        }
-      />
-      {tabStrip}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+        {tabStrip}
+        {can('cms.edit') && (
+          <PanelButton type="button" size="sm" onClick={() => startNewTool()}>
+            <Plus className="w-3.5 h-3.5" /> New Tool
+          </PanelButton>
+        )}
+      </div>
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1486,12 +1480,12 @@ export const ToolsPage: React.FC = () => {
     queryFn: async () => (await panelApi.get<ToolPageRecord[]>('/pages/')).data,
   });
   const count = allPages.filter((p) => p.slug.startsWith('tool-')).length;
-  const strip = <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Tools & Utilities (${count})`} />;
-  if (tab === 'overview') return <ToolsOverview tabStrip={strip} />;
+  if (tab === 'overview') {
+    return <ToolsOverview tabStrip={<SectionTabStrip active={tab} onChange={setTab} mainLabel={`Tools & Utilities (${count})`} />} />;
+  }
   return (
     <div className="space-y-4">
-      <PageHeader title="Tools" />
-      {strip}
+      <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Tools & Utilities (${count})`} bordered />
       {tab === 'pricing' ? (
         <SectionPricingManager scope="tools" title="Tools Section Pricing" />
       ) : (

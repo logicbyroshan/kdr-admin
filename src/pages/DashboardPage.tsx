@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { PageHeader, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface DashboardData {
   counts: {
@@ -138,40 +138,40 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={`Welcome back, ${user?.first_name || user?.username}`}
-        actions={
-          <>
-            {can('cms.edit') && (
-              <Link
-                to="/pages?tab=homepage"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0062E3] text-white text-xs font-medium hover:bg-[#0050BA] transition-colors"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Edit Homepage</span>
-              </Link>
-            )}
-            {can('blog.edit') && (
-              <Link
-                to="/pages?tab=blog"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-slate-500" />
-                <span>New Article</span>
-              </Link>
-            )}
-            {can('leads.view') && (
-              <Link
-                to="/leads"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors"
-              >
-                <Activity className="w-3.5 h-3.5 text-slate-500" />
-                <span>Manage Leads</span>
-              </Link>
-            )}
-          </>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-medium text-slate-600">
+          Welcome back, <strong className="text-slate-900">{user?.first_name || user?.username}</strong>
+        </span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {can('cms.edit') && (
+            <Link
+              to="/pages?tab=homepage"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0062E3] text-white text-xs font-medium hover:bg-[#0050BA] transition-colors"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Edit Homepage</span>
+            </Link>
+          )}
+          {can('blog.edit') && (
+            <Link
+              to="/pages?tab=blog"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-slate-500" />
+              <span>New Article</span>
+            </Link>
+          )}
+          {can('leads.view') && (
+            <Link
+              to="/leads"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors"
+            >
+              <Activity className="w-3.5 h-3.5 text-slate-500" />
+              <span>Manage Leads</span>
+            </Link>
+          )}
+        </div>
+      </div>
 
       {/* Compact Balanced KPI Strip */}
       <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">

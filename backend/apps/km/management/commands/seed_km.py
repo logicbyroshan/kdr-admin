@@ -301,16 +301,16 @@ sudo systemctl restart gunicorn
 
 | Variable Name | Required | Safe Example Placeholder | Description |
 | :--- | :--- | :--- | :--- |
-| `DJANGO_SECRET_KEY` | Yes | `django-insecure-replace-with-64-char-random-key` | Cryptographic signing key |
+| `DJANGO_SECRET_KEY` | Yes | `<generate-64-char-random-key>` | Cryptographic signing key |
 | `DJANGO_DEBUG` | Yes | `False` | Debug mode switch (must be False in Prod) |
-| `DJANGO_ALLOWED_HOSTS` | Yes | `kdrsoftwares.in,panel.kdrsoftwares.in,127.0.0.1` | Whitelisted Host headers |
-| `DATABASE_URL` | Yes | `postgresql://kdr_user:PASSWORD@127.0.0.1:5432/kdr_db` | PostgreSQL connection string |
+| `DJANGO_ALLOWED_HOSTS` | Yes | `kdrsoftwares.in,admin.kdrsoftwares.in,127.0.0.1` | Whitelisted Host headers |
+| `DATABASE_URL` | Yes | `<postgres-connection-uri>` | PostgreSQL connection string |
 | `REDIS_URL` | Optional | `redis://127.0.0.1:6379/1` | Redis caching & throttle backend |
-| `CORS_ALLOWED_ORIGINS` | Yes | `https://kdrsoftwares.in,https://panel.kdrsoftwares.in` | Whitelisted cross-origin domains |
+| `CORS_ALLOWED_ORIGINS` | Yes | `https://kdrsoftwares.in,https://admin.kdrsoftwares.in` | Whitelisted cross-origin domains |
 | `EMAIL_HOST` | Optional | `smtp.resend.com` | SMTP gateway host |
 | `EMAIL_PORT` | Optional | `587` | SMTP port |
 | `EMAIL_HOST_USER` | Optional | `resend` | SMTP username |
-| `EMAIL_HOST_PASSWORD` | Optional | `re_SafeExampleKey_xxxxxxxx` | SMTP password / API token |
+| `EMAIL_HOST_PASSWORD` | Optional | `<smtp-password-or-token>` | SMTP password / API token |
 
 ## Frontend Environment Variables (`frontend/.env`)
 

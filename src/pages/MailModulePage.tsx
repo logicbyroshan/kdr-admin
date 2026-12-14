@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   Activity,
   Calendar,
   FileText,
   Inbox,
   KeyRound,
+  Megaphone,
   PenSquare,
   Plus,
   Save,
@@ -18,6 +20,7 @@ import { useAuth } from '../auth/AuthContext';
 import { KDRCalendarView, type CalendarEventItem } from '../components/ui/CalendarSystem';
 import { KDRConfirmDialog, KDRInput, KDRTextarea } from '../components/ui/FormControls';
 import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { CampaignsTab } from './mail/CampaignsTab';
 import { ComposeModal, type ComposeInitialState } from './mail/ComposeModal';
 import { ContactsTab } from './mail/ContactsTab';
 import { LogsAndBouncesTab } from './mail/LogsAndBouncesTab';
@@ -33,10 +36,15 @@ import type {
 export const MailModulePage: React.FC = () => {
   const { can } = useAuth();
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<
-    'webmail' | 'settings' | 'contacts' | 'templates' | 'calendar' | 'logs'
-  >('webmail');
+  const validTabs = ['webmail', 'campaigns', 'settings', 'contacts', 'templates', 'calendar', 'logs'] as const;
+  type MailTab = (typeof validTabs)[number];
+  const rawTab = (searchParams.get('tab') || 'webmail') as MailTab;
+  const activeTab: MailTab = validTabs.includes(rawTab) ? rawTab : 'webmail';
+  const setActiveTab = (tab: MailTab) => {
+    setSearchParams(tab === 'webmail' ? {} : { tab }, { replace: true });
+  };
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeInitial, setComposeInitial] = useState<ComposeInitialState | undefined>(undefined);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
@@ -200,6 +208,9 @@ export const MailModulePage: React.FC = () => {
               }`,
               icon: Inbox,
             },
+            ...(can('mail.campaigns.view')
+              ? [{ key: 'campaigns', label: 'Campaigns', icon: Megaphone }]
+              : []),
             {
               key: 'settings',
               label: `Mailboxes & Accounts (${mailboxes.length})`,
@@ -236,7 +247,7 @@ export const MailModulePage: React.FC = () => {
           })}
         </div>
 
-        {activeTab !== 'webmail' && can('mail.send') && (
+        {activeTab !== 'webmail' && activeTab !== 'campaigns' && can('mail.send') && (
           <PanelButton type="button" size="sm" onClick={() => openCompose()}>
             <PenSquare className="w-3.5 h-3.5" /> Compose
           </PanelButton>
@@ -253,6 +264,10 @@ export const MailModulePage: React.FC = () => {
           onOpenMailboxAdmin={() => setActiveTab('settings')}
           onNotify={notify}
         />
+      )}
+
+      {activeTab === 'campaigns' && can('mail.campaigns.view') && (
+        <CampaignsTab mailboxes={mailboxes} onNotify={notify} />
       )}
 
       {activeTab === 'settings' && <MailboxesAndDnsTab mailboxes={mailboxes} onNotify={notify} />}

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Menu, Plus, Trash2 } from 'lucide-react';
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { KDRConfirmDialog, KDRInput } from '../components/ui/FormControls';
-import { AlertBanner, EmptyState, PageHeader, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface NavItem {
   id: number;
@@ -112,18 +112,9 @@ export const NavigationPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Navigation"
-        badge={
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
-            {items.length} links
-          </span>
-        }
-      />
-
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <PanelCard className="lg:col-span-4 divide-y divide-slate-100 overflow-hidden">
           {LOCATIONS.map(([key, title]) => (
             <button

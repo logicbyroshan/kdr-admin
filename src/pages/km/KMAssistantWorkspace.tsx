@@ -431,7 +431,7 @@ export const KMAssistantWorkspace: React.FC<KMAssistantWorkspaceProps> = ({
   };
 
   return (
-    <div className="flex h-[calc(100vh-112px)] min-h-[640px] bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+    <div className="flex h-[calc(100vh-104px)] min-h-[640px] bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
       {/* AREA 1: MINIMAL CONVERSATION SIDEBAR */}
       <aside className="w-64 lg:w-72 shrink-0 border-r border-slate-200 bg-slate-50/70 flex flex-col">
         <div className="p-3 border-b border-slate-200/80 space-y-2.5">

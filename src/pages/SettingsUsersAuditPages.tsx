@@ -9,7 +9,6 @@ import {
   AlertBanner,
   DataTable,
   EmptyState,
-  PageHeader,
   PanelButton,
   PanelCard,
   StatusBadge,
@@ -85,12 +84,10 @@ export const SettingsSecurityPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Settings" />
-
+    <div className="space-y-4">
       {msg && <AlertBanner message={msg} onDismiss={() => setMsg(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <PanelCard className="p-5 space-y-4">
           <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-[#0062E3]" /> Account Security ({user?.username})
@@ -571,32 +568,33 @@ export const UsersPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="User Management"
-        actions={
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setSubTab('members')}
-              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                subTab === 'members' ? 'bg-[#0062E3] text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Team Members ({users.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('roles')}
-              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                subTab === 'roles' ? 'bg-[#0062E3] text-white' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Roles &amp; Permission Matrix ({roles.length})
-            </button>
-          </div>
-        }
-      />
+    <div className="space-y-4">
+      <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+        <div className="flex items-center gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setSubTab('members')}
+            className={`h-8 px-3 rounded-md font-medium transition-colors ${
+              subTab === 'members'
+                ? 'bg-[#0062E3] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            Team Members ({users.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('roles')}
+            className={`h-8 px-3 rounded-md font-medium transition-colors ${
+              subTab === 'roles'
+                ? 'bg-[#0062E3] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            Roles &amp; Permission Matrix ({roles.length})
+          </button>
+        </div>
+      </div>
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
@@ -1273,9 +1271,7 @@ export const AuditLogsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Audit Logs" />
-
+    <div className="space-y-4">
       <PanelCard className="p-4 flex flex-wrap gap-3 items-center">
         <div className="flex-1 min-w-[220px]">
           <KDRInput

@@ -4,7 +4,7 @@ import { Check, Copy, Image as ImageIcon, RefreshCw, Search, Trash2, Upload } fr
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { KDRConfirmDialog, KDRInput, KDRSelect } from '../components/ui/FormControls';
-import { AlertBanner, EmptyState, PageHeader, PanelButton, PanelCard } from '../components/ui/Primitives';
+import { AlertBanner, EmptyState, PanelButton, PanelCard } from '../components/ui/Primitives';
 
 interface MediaItem {
   id: number;
@@ -137,15 +137,6 @@ export const MediaLibraryPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Media Library"
-        badge={
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
-            {assets.length} assets
-          </span>
-        }
-      />
-
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
       {can('media.manage') && (

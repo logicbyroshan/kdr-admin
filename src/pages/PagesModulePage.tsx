@@ -6,7 +6,7 @@ import { panelApi, PUBLIC_SITE_URL } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ShowcaseCollectionsPanel } from '../components/cms/SectionCommerceBlocks';
 import { KDRConfirmDialog, KDRInput, KDRTextarea } from '../components/ui/FormControls';
-import { AlertBanner, EmptyState, PageHeader, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 import { BlogPage } from './BlogPage';
 import { HomepagePage } from './HomepagePage';
 
@@ -221,57 +221,53 @@ export const PagesModulePage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Pages"
-        actions={
-          activeTab === 'pages' &&
-          can('cms.edit') && (
-            <div className="flex items-center gap-2">
-              {!hasAboutPage && (
-                <PanelButton
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    startNewPage({
-                      title: 'About KDR Softwares',
-                      slug: 'about',
-                      summary: 'Engineering philosophy, mission, and team leadership.',
-                    })
-                  }
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add About Page
-                </PanelButton>
-              )}
-              <PanelButton type="button" size="sm" onClick={() => startNewPage()}>
-                <Plus className="w-3.5 h-3.5" /> New Page
-              </PanelButton>
-            </div>
-          )
-        }
-      />
+      {/* Unified Pages Hub Switcher + Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { key: 'pages', label: `Site Pages (${pages.length})` },
+            { key: 'homepage', label: 'Homepage Sections' },
+            { key: 'blog', label: 'Blog & Articles' },
+            { key: 'showcase', label: 'Portfolio, Stats & Clients' },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setActiveTab(t.key as PagesHubTab)}
+              className={`h-8 px-3 rounded-md font-medium transition-colors ${
+                activeTab === t.key
+                  ? 'bg-[#0062E3] text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
-      {/* Unified Pages Hub Switcher */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2.5 text-xs">
-        {[
-          { key: 'pages', label: `Site Pages (${pages.length})` },
-          { key: 'homepage', label: 'Homepage Sections' },
-          { key: 'blog', label: 'Blog & Articles' },
-          { key: 'showcase', label: 'Portfolio, Stats & Clients' },
-        ].map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setActiveTab(t.key as PagesHubTab)}
-            className={`h-8 px-3 rounded-md font-medium transition-colors ${
-              activeTab === t.key
-                ? 'bg-[#0062E3] text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+        {activeTab === 'pages' && can('cms.edit') && (
+          <div className="flex items-center gap-2 shrink-0">
+            {!hasAboutPage && (
+              <PanelButton
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  startNewPage({
+                    title: 'About KDR Softwares',
+                    slug: 'about',
+                    summary: 'Engineering philosophy, mission, and team leadership.',
+                  })
+                }
+              >
+                <Plus className="w-3.5 h-3.5" /> Add About Page
+              </PanelButton>
+            )}
+            <PanelButton type="button" size="sm" onClick={() => startNewPage()}>
+              <Plus className="w-3.5 h-3.5" /> New Page
+            </PanelButton>
+          </div>
+        )}
       </div>
 
       {activeTab === 'homepage' && <HomepagePage embedded />}

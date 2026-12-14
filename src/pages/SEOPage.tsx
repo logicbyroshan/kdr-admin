@@ -4,7 +4,7 @@ import { Check, Plus, Save, Search, Shield, Trash2 } from 'lucide-react';
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { KDRConfirmDialog, KDRInput, KDRSelect, KDRTextarea } from '../components/ui/FormControls';
-import { AlertBanner, PageHeader, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { AlertBanner, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface SEOItem {
   id: number;
@@ -136,46 +136,41 @@ export const SEOPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="SEO Management"
-        badge={
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
-            {configs.length} routes
-          </span>
-        }
-        actions={
-          can('seo.edit') && (
-            <PanelButton
-              type="button"
-              size="sm"
-              onClick={() =>
-                selectConfig({
-                  id: 0,
-                  route_path: '/new-route',
-                  page_label: 'New Route',
-                  is_protected_route: false,
-                  seo_title: '',
-                  meta_description: '',
-                  keywords: '',
-                  canonical_url: 'https://kdrsoftwares.in/new-route',
-                  robots_directive: 'index,follow',
-                  og_title: '',
-                  og_description: '',
-                  og_image_url: 'https://kdrsoftwares.in/og-image.png',
-                  twitter_title: '',
-                  twitter_description: '',
-                  twitter_image_url: 'https://kdrsoftwares.in/og-image.png',
-                  schema_type: 'WebPage',
-                  schema_json: {},
-                  status: 'draft',
-                })
-              }
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Route SEO
-            </PanelButton>
-          )
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-700 tabular-nums">
+          {configs.length} routes
+        </span>
+        {can('seo.edit') && (
+          <PanelButton
+            type="button"
+            size="sm"
+            onClick={() =>
+              selectConfig({
+                id: 0,
+                route_path: '/new-route',
+                page_label: 'New Route',
+                is_protected_route: false,
+                seo_title: '',
+                meta_description: '',
+                keywords: '',
+                canonical_url: 'https://kdrsoftwares.in/new-route',
+                robots_directive: 'index,follow',
+                og_title: '',
+                og_description: '',
+                og_image_url: 'https://kdrsoftwares.in/og-image.png',
+                twitter_title: '',
+                twitter_description: '',
+                twitter_image_url: 'https://kdrsoftwares.in/og-image.png',
+                schema_type: 'WebPage',
+                schema_json: {},
+                status: 'draft',
+              })
+            }
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Route SEO
+          </PanelButton>
+        )}
+      </div>
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 

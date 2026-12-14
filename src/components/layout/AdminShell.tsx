@@ -4,8 +4,6 @@ import {
   Activity,
   Bell,
   BookMarked,
-  ChevronLeft,
-  ChevronRight,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -14,10 +12,11 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
-  Megaphone,
   Menu,
   MousePointerClick,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Shield,
@@ -62,7 +61,6 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/seo', label: 'SEO Management', icon: Globe, cap: 'seo.view' },
       { to: '/leads', label: 'Enquiries & Leads', icon: Activity, cap: 'leads.view' },
       { to: '/conversion', label: 'Popups & CTAs', icon: MousePointerClick, cap: 'marketing.view' },
-      { to: '/campaigns', label: 'Email Campaigns', icon: Megaphone, cap: 'mail.campaigns.view' },
     ],
   },
   {
@@ -82,27 +80,27 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-const ROUTE_TITLES: Record<string, { group: string; title: string }> = {
-  '/': { group: 'Overview', title: 'Dashboard' },
-  '/analytics': { group: 'Overview', title: 'Analytics & Attribution' },
-  '/homepage': { group: 'Website Content', title: 'Pages — Homepage Sections' },
-  '/pages': { group: 'Website Content', title: 'Pages' },
-  '/products': { group: 'Website Content', title: 'Products' },
-  '/tools': { group: 'Website Content', title: 'Tools' },
-  '/services': { group: 'Website Content', title: 'Services' },
-  '/pricing': { group: 'Website Content', title: 'Pricing' },
-  '/navigation': { group: 'Website Content', title: 'Navigation' },
-  '/blog': { group: 'Website Content', title: 'Pages — Blog & Articles' },
-  '/media': { group: 'Growth & Assets', title: 'Media Library' },
-  '/seo': { group: 'Growth & Assets', title: 'SEO Management' },
-  '/leads': { group: 'Growth & Assets', title: 'Enquiries & Leads' },
-  '/conversion': { group: 'Growth & Assets', title: 'Popups & CTAs' },
-  '/campaigns': { group: 'Growth & Assets', title: 'Email Campaigns' },
-  '/mail': { group: 'Operations', title: 'KDR Mail' },
-  '/km': { group: 'Operations', title: 'Knowledge Hub (KM)' },
-  '/settings': { group: 'System & Security', title: 'Settings & Security' },
-  '/users': { group: 'System & Security', title: 'User Management' },
-  '/audit-logs': { group: 'System & Security', title: 'Audit Logs' },
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'Dashboard',
+  '/analytics': 'Analytics',
+  '/homepage': 'Pages',
+  '/pages': 'Pages',
+  '/products': 'Products',
+  '/tools': 'Tools',
+  '/services': 'Services',
+  '/pricing': 'Products',
+  '/navigation': 'Navigation',
+  '/blog': 'Pages',
+  '/media': 'Media Library',
+  '/seo': 'SEO Management',
+  '/leads': 'Enquiries & Leads',
+  '/conversion': 'Popups & CTAs',
+  '/campaigns': 'KDR Mail',
+  '/mail': 'KDR Mail',
+  '/km': 'Knowledge Hub (KM)',
+  '/settings': 'Settings',
+  '/users': 'User Management',
+  '/audit-logs': 'Audit Logs',
 };
 
 export const AdminShell: React.FC = () => {
@@ -116,7 +114,7 @@ export const AdminShell: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const routeMeta = ROUTE_TITLES[location.pathname] || { group: 'Panel', title: 'Workspace' };
+  const pageTitle = ROUTE_TITLES[location.pathname] || 'Workspace';
 
   const visibleGroups = useMemo(
     () =>
@@ -180,7 +178,7 @@ export const AdminShell: React.FC = () => {
               )}
             </div>
 
-            {isDrawer ? (
+            {isDrawer && (
               <button
                 type="button"
                 onClick={() => setTabletMenuOpen(false)}
@@ -189,32 +187,8 @@ export const AdminShell: React.FC = () => {
               >
                 <X className="w-4 h-4" />
               </button>
-            ) : !isNarrow ? (
-              <button
-                type="button"
-                onClick={() => setCollapsed(true)}
-                aria-label="Collapse sidebar"
-                title="Collapse sidebar"
-                className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            ) : null}
+            )}
           </div>
-
-          {isNarrow && !isDrawer && (
-            <div className="pt-2 px-2 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setCollapsed(false)}
-                aria-label="Expand sidebar"
-                title="Expand sidebar"
-                className="w-full py-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
 
           {/* Navigation Groups */}
           <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4" aria-label="Panel Navigation">
@@ -305,7 +279,7 @@ export const AdminShell: React.FC = () => {
             onClick={() => setTabletMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[252px] h-full bg-[#0B0F19] border-r border-slate-800 shadow-2xl">
+          <aside className="relative z-10 w-[224px] h-full bg-[#0B0F19] border-r border-slate-800 shadow-2xl">
             {sidebarContent(true)}
           </aside>
         </div>
@@ -314,7 +288,7 @@ export const AdminShell: React.FC = () => {
       {/* Persistent Sidebar on Desktop (>= lg) */}
       <aside
         className={`hidden lg:flex shrink-0 bg-[#0B0F19] border-r border-slate-800/90 flex-col transition-all duration-150 sticky top-0 h-screen print:hidden ${
-          collapsed ? 'w-[64px]' : 'w-[240px]'
+          collapsed ? 'w-[58px]' : 'w-[216px]'
         }`}
       >
         {sidebarContent(false)}
@@ -323,19 +297,28 @@ export const AdminShell: React.FC = () => {
       {/* Main Fluid Content Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Compact Top Header Bar */}
-        <header className="h-14 bg-white border-b border-slate-200/90 px-4 sm:px-6 lg:px-7 flex items-center justify-between gap-3 sticky top-0 z-30 print:hidden">
-          <div className="flex items-center gap-2 text-xs min-w-0">
+        <header className="h-14 bg-white border-b border-slate-200/90 px-4 sm:px-5 lg:px-6 flex items-center justify-between gap-3 sticky top-0 z-30 print:hidden">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden lg:inline-flex p-1.5 rounded-md border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+            >
+              {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={() => setTabletMenuOpen(true)}
               aria-label="Open panel navigation"
-              className="p-1.5 -ml-1 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden shrink-0"
+              className="p-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <span className="hidden sm:inline text-slate-400 font-medium shrink-0">{routeMeta.group}</span>
-            <span className="hidden sm:inline text-slate-300 shrink-0">/</span>
-            <span className="font-semibold text-slate-900 truncate">{routeMeta.title}</span>
+            <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate tracking-tight">
+              {pageTitle}
+            </h1>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -411,7 +394,7 @@ export const AdminShell: React.FC = () => {
         </header>
 
         {/* Full-Width Responsive Main Workspace */}
-        <main className="flex-1 w-full px-4 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-6">
+        <main className="flex-1 w-full p-4 sm:p-5 lg:p-6">
           <Outlet />
         </main>
       </div>

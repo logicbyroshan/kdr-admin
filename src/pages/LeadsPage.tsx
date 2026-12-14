@@ -8,7 +8,6 @@ import { KDRSelect, KDRTextarea } from '../components/ui/FormControls';
 import {
   AlertBanner,
   DataTable,
-  PageHeader,
   PanelButton,
   PanelCard,
   StatusBadge,
@@ -144,25 +143,20 @@ export const LeadsPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Enquiries & Leads CRM"
-        badge={
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
-            {leads.length} leads
-          </span>
-        }
-        actions={
-          can('leads.export') && (
-            <a
-              href={`${API_BASE_URL}/panel/leads/export/`}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </a>
-          )
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11px] px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-700 tabular-nums">
+          {leads.length} leads
+        </span>
+        {can('leads.export') && (
+          <a
+            href={`${API_BASE_URL}/panel/leads/export/`}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </a>
+        )}
+      </div>
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 

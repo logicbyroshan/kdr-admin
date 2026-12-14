@@ -17,7 +17,6 @@ const MediaLibraryPage = lazy(() => import('./pages/MediaLibraryPage').then((m) 
 const SEOPage = lazy(() => import('./pages/SEOPage').then((m) => ({ default: m.SEOPage })));
 const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 const ConversionPage = lazy(() => import('./pages/ConversionPage').then((m) => ({ default: m.ConversionPage })));
-const CampaignsPage = lazy(() => import('./pages/CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const MailModulePage = lazy(() => import('./pages/MailModulePage').then((m) => ({ default: m.MailModulePage })));
 const KMModulePage = lazy(() => import('./pages/KMModulePage').then((m) => ({ default: m.KMModulePage })));
 const SettingsSecurityPage = lazy(() =>
@@ -92,7 +91,7 @@ const PanelRouter: React.FC = () => {
           <Route path="seo" element={<GuardedRoute cap="seo.view"><SEOPage /></GuardedRoute>} />
           <Route path="leads" element={<GuardedRoute cap="leads.view"><LeadsPage /></GuardedRoute>} />
           <Route path="conversion" element={<GuardedRoute cap="marketing.view"><ConversionPage /></GuardedRoute>} />
-          <Route path="campaigns" element={<GuardedRoute cap="mail.campaigns.view"><CampaignsPage /></GuardedRoute>} />
+          <Route path="campaigns" element={<Navigate to="/mail?tab=campaigns" replace />} />
           <Route path="mail" element={<GuardedRoute cap="mail.view"><MailModulePage /></GuardedRoute>} />
           <Route path="km" element={<GuardedRoute cap="km.view"><KMModulePage /></GuardedRoute>} />
           <Route path="settings" element={<SettingsSecurityPage />} />
