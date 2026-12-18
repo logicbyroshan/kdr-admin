@@ -179,7 +179,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
   };
 
   return (
-    <div className="space-y-5">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
       {!embedded ? (
         <PageHeader
           title="Blog & Articles"
@@ -262,47 +262,49 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <PanelCard className="lg:col-span-4 xl:col-span-3 divide-y divide-slate-100 overflow-hidden">
-          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
+        <PanelCard className="lg:col-span-4 xl:col-span-3 lg:h-full lg:min-h-0 flex flex-col overflow-hidden">
+          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 shrink-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Articles ({articles.length})
             </span>
           </div>
-          {isLoading ? (
-            <div className="p-4 space-y-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-11 bg-slate-100 rounded animate-pulse" />
-              ))}
-            </div>
-          ) : articles.length === 0 ? (
-            <EmptyState
-              icon={<BookOpen className="w-5 h-5" />}
-              title="No articles yet"
-              description="Draft your first implementation guide or technical blog post."
-            />
-          ) : (
-            articles.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => selectArticle(a)}
-                className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors hover:bg-slate-50 ${
-                  selected?.id === a.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 truncate">{a.title}</p>
-                  <span className="font-mono text-[11px] text-slate-400">/{a.slug}</span>
-                </div>
-                <StatusBadge status={a.status} />
-              </button>
-            ))
-          )}
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {isLoading ? (
+              <div className="p-4 space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-11 bg-slate-100 rounded animate-pulse" />
+                ))}
+              </div>
+            ) : articles.length === 0 ? (
+              <EmptyState
+                icon={<BookOpen className="w-5 h-5" />}
+                title="No articles yet"
+                description="Draft your first implementation guide or technical blog post."
+              />
+            ) : (
+              articles.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => selectArticle(a)}
+                  className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors hover:bg-slate-50 ${
+                    selected?.id === a.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{a.title}</p>
+                    <span className="font-mono text-[11px] text-slate-400">/{a.slug}</span>
+                  </div>
+                  <StatusBadge status={a.status} />
+                </button>
+              ))
+            )}
+          </div>
         </PanelCard>
 
         {selected && (
-          <PanelCard className="lg:col-span-8 xl:col-span-9 p-5 space-y-5">
+          <PanelCard className="lg:col-span-8 xl:col-span-9 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5 min-w-0">
                 <h3 className="text-sm font-semibold text-slate-900 truncate">
@@ -432,6 +434,38 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 onChange={(e) => setForm((f) => ({ ...f, featured_image_url: e.target.value }))}
                 placeholder="https://kdrsoftwares.in/og-image.png"
               />
+              <KDRInput
+                label="OG Image URL"
+                className="font-mono"
+                value={form.og_image_url || ''}
+                onChange={(e) => setForm((f) => ({ ...f, og_image_url: e.target.value }))}
+                placeholder="https://kdrsoftwares.in/og-cardflow.png"
+              />
+              <KDRSelect
+                label="Related Product / Service / Tool"
+                value={form.related_product_slug || ''}
+                onChange={(e) => setForm((f) => ({ ...f, related_product_slug: e.target.value }))}
+              >
+                <option value="">General / None</option>
+                <optgroup label="Products">
+                  <option value="cardflow">CardFlow</option>
+                  <option value="vidyaflow">VidyaFlow</option>
+                  <option value="printflow">PrintFlow</option>
+                  <option value="eazeflow">EazeFlow</option>
+                </optgroup>
+                <optgroup label="Services">
+                  <option value="web-development">Web Development</option>
+                  <option value="app-development">App Development</option>
+                  <option value="custom-software">Software Development</option>
+                  <option value="business-solutions">Business Automation</option>
+                </optgroup>
+                <optgroup label="Tools">
+                  <option value="corelmate">CorelMate</option>
+                  <option value="pdfsmate">PDFsMate</option>
+                  <option value="taskmate">TaskMate</option>
+                  <option value="foldermate">FolderMate</option>
+                </optgroup>
+              </KDRSelect>
               <KDRInput
                 label="SEO Title"
                 value={form.seo_title || ''}

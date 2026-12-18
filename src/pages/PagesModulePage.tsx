@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Eye, EyeOff, FileText, Plus, RotateCcw, Save, Shield, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, FileText, Plus, RotateCcw, Save, Search, Shield, Trash2 } from 'lucide-react';
 import { panelApi, PUBLIC_SITE_URL } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ShowcaseCollectionsPanel } from '../components/cms/SectionCommerceBlocks';
+import { KDRDateTimePicker } from '../components/ui/CalendarSystem';
 import { KDRConfirmDialog, KDRInput, KDRTextarea } from '../components/ui/FormControls';
 import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 import { BlogPage } from './BlogPage';
@@ -67,6 +68,7 @@ export const PagesModulePage: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [pageSearch, setPageSearch] = useState('');
 
   const { data: allPages = [] } = useQuery({
     queryKey: ['panel-pages'],
@@ -78,6 +80,14 @@ export const PagesModulePage: React.FC = () => {
     () => allPages.filter((p) => !p.slug.startsWith('tool-')),
     [allPages]
   );
+
+  const filteredPages = useMemo(() => {
+    const q = pageSearch.trim().toLowerCase();
+    if (!q) return pages;
+    return pages.filter(
+      (p) => p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q)
+    );
+  }, [pages, pageSearch]);
 
   useEffect(() => {
     if (!selected && pages.length > 0) {
@@ -220,9 +230,9 @@ export const PagesModulePage: React.FC = () => {
   const hasAboutPage = pages.some((p) => p.slug === 'about');
 
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
       {/* Unified Pages Hub Switcher + Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 text-xs">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { key: 'pages', label: `Site Pages (${pages.length})` },
@@ -274,54 +284,82 @@ export const PagesModulePage: React.FC = () => {
 
       {activeTab === 'blog' && <BlogPage embedded />}
 
-      {activeTab === 'showcase' && <ShowcaseCollectionsPanel />}
+      {activeTab === 'showcase' && (
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col">
+          <ShowcaseCollectionsPanel />
+        </div>
+      )}
 
       {activeTab === 'pages' && (
-        <div className="space-y-4">
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
           {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
             <PanelCard
               className={`${
                 selected ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12'
-              } divide-y divide-slate-100 overflow-hidden`}
+              } lg:h-full lg:min-h-0 flex flex-col overflow-hidden`}
             >
-              {pages.length === 0 ? (
-                <EmptyState
-                  icon={<FileText className="w-4 h-4" />}
-                  title="No pages configured"
-                  description="Create a custom landing page to publish structured content."
-                />
-              ) : (
-                pages.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => selectPage(p)}
-                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
-                      selected?.id === p.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-900 truncate flex items-center gap-1.5">
-                        {p.title}
-                        {p.is_system_route && (
-                          <span title="Protected System Route">
-                            <Shield className="w-3 h-3 text-[#0062E3]" />
+              <div className="p-3 border-b border-slate-100 bg-slate-50/70 space-y-2 shrink-0">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Pages ({filteredPages.length})
+                  </span>
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={pageSearch}
+                    onChange={(e) => setPageSearch(e.target.value)}
+                    placeholder="Filter pages..."
+                    className="w-full h-8 pl-8 pr-2.5 rounded-md border border-slate-200 text-xs bg-white focus:border-[#0062E3] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+                {filteredPages.length === 0 ? (
+                  <EmptyState
+                    icon={<FileText className="w-4 h-4" />}
+                    title="No pages matched"
+                    description={pages.length === 0 ? 'Create a custom landing page to publish structured content.' : 'Try a different page search filter.'}
+                  />
+                ) : (
+                  filteredPages.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => selectPage(p)}
+                      className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
+                        selected?.id === p.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-slate-900 truncate flex items-center gap-1.5">
+                          {p.title}
+                          {p.is_system_route && (
+                            <span title="Protected System Route">
+                              <Shield className="w-3 h-3 text-[#0062E3]" />
+                            </span>
+                          )}
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="font-mono text-[11px] text-slate-400 truncate">/{p.slug}</span>
+                          <span className="font-mono text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                            {(p.draft_sections || []).length} sec
                           </span>
-                        )}
-                      </p>
-                      <span className="font-mono text-[11px] text-slate-400">/{p.slug}</span>
-                    </div>
-                    <StatusBadge status={p.status} />
-                  </button>
-                ))
-              )}
+                        </div>
+                      </div>
+                      <StatusBadge status={p.status} />
+                    </button>
+                  ))
+                )}
+              </div>
             </PanelCard>
 
             {selected && (
-              <PanelCard className="lg:col-span-8 xl:col-span-9 p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <PanelCard className="lg:col-span-8 xl:col-span-9 lg:h-full lg:min-h-0 flex flex-col overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-100 shrink-0 flex flex-wrap items-center justify-between gap-2 bg-white">
                   <div className="flex items-center gap-2 min-w-0">
                     <h3 className="text-sm font-semibold text-slate-900 truncate">
                       {selected.id > 0 ? selected.title : 'Create Custom Page'}
@@ -397,166 +435,271 @@ export const PagesModulePage: React.FC = () => {
                   )}
                 </div>
 
-                {previewUrl && (
-                  <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-xs flex justify-between gap-2">
-                    <span>Draft preview link generated:</span>
-                    <a href={previewUrl} target="_blank" rel="noreferrer" className="text-[#0062E3] font-medium hover:underline">
-                      Open Preview
-                    </a>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <KDRInput
-                    label="Page Title"
-                    required
-                    value={title}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setTitle(val);
-                      if (selected.id === 0 && !slugTouched) {
-                        setSlug(slugifyTitle(val));
-                      }
-                    }}
-                  />
-                  <KDRInput
-                    label="Slug"
-                    required
-                    disabled={selected.is_system_route}
-                    value={slug}
-                    onChange={(e) => {
-                      setSlugTouched(true);
-                      setSlug(e.target.value);
-                    }}
-                    className="font-mono"
-                  />
-                  <div className="sm:col-span-2">
-                    <KDRTextarea
-                      label="Summary"
-                      rows={2}
-                      value={summary}
-                      onChange={(e) => setSummary(e.target.value)}
-                    />
-                  </div>
-                  <KDRInput label="Primary CTA Label" value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} />
-                  <KDRInput
-                    label="CTA Destination URL"
-                    value={ctaUrl}
-                    onChange={(e) => setCtaUrl(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
-
-                <div className="space-y-3 pt-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-800">Content Sections ({sections.length})</span>
-                    <PanelButton
-                      type="button"
-                      variant="secondary"
-                      size="xs"
-                      onClick={() => setSections((prev) => [...prev, { heading: '', body: '' }])}
-                    >
-                      <Plus className="w-3 h-3" /> Add Section
-                    </PanelButton>
-                  </div>
-                  {sections.map((sec, idx) => (
-                    <div key={idx} className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <input
-                          type="text"
-                          placeholder="Section Heading"
-                          value={sec.heading || ''}
-                          onChange={(e) =>
-                            setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, heading: e.target.value } : s)))
-                          }
-                          className="flex-1 h-8 px-2.5 rounded border border-slate-200 bg-white text-xs"
-                        />
-                        <PanelButton
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          className="text-rose-600 hover:bg-rose-50"
-                          onClick={() => setSections((prev) => prev.filter((_, i) => i !== idx))}
-                        >
-                          Remove
-                        </PanelButton>
-                      </div>
-                      <textarea
-                        rows={3}
-                        placeholder="Section body content..."
-                        value={sec.body || ''}
-                        onChange={(e) =>
-                          setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, body: e.target.value } : s)))
-                        }
-                        className="w-full px-2.5 py-2 rounded border border-slate-200 bg-white text-xs"
-                      />
+                <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+                  {previewUrl && (
+                    <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 text-xs flex justify-between gap-2">
+                      <span>Draft preview link generated:</span>
+                      <a href={previewUrl} target="_blank" rel="noreferrer" className="text-[#0062E3] font-medium hover:underline">
+                        Open Preview
+                      </a>
                     </div>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                  {can('cms.edit') && (
-                    <PanelButton
-                      type="button"
-                      size="sm"
-                      loading={savePage.isPending}
-                      onClick={() => savePage.mutate()}
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Save Draft</span>
-                    </PanelButton>
                   )}
 
-                  {selected.id > 0 && can('cms.publish') && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="datetime-local"
-                        value={scheduleAt}
-                        onChange={(e) => setScheduleAt(e.target.value)}
-                        className="h-8 px-2.5 rounded-md border border-slate-200 text-xs bg-white"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <KDRInput
+                      label="Page Title"
+                      required
+                      value={title}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setTitle(val);
+                        if (selected.id === 0 && !slugTouched) {
+                          setSlug(slugifyTitle(val));
+                        }
+                      }}
+                    />
+                    <KDRInput
+                      label="Slug"
+                      required
+                      disabled={selected.is_system_route}
+                      value={slug}
+                      onChange={(e) => {
+                        setSlugTouched(true);
+                        setSlug(e.target.value);
+                      }}
+                      className="font-mono"
+                    />
+                    <div className="sm:col-span-2">
+                      <KDRTextarea
+                        label="Summary"
+                        rows={2}
+                        value={summary}
+                        onChange={(e) => setSummary(e.target.value)}
                       />
+                    </div>
+                    <KDRInput label="Primary CTA Label" value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} />
+                    <KDRInput
+                      label="CTA Destination URL"
+                      value={ctaUrl}
+                      onChange={(e) => setCtaUrl(e.target.value)}
+                      className="font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-3 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-800">Content Sections ({sections.length})</span>
                       <PanelButton
                         type="button"
                         variant="secondary"
-                        size="sm"
-                        disabled={!scheduleAt || publishPage.isPending}
-                        onClick={() => publishPage.mutate(scheduleAt)}
+                        size="xs"
+                        onClick={() => setSections((prev) => [...prev, { heading: '', body: '', cta_label: '', cta_url: '' }])}
                       >
-                        Schedule
+                        <Plus className="w-3 h-3" /> Add Section
                       </PanelButton>
+                    </div>
+                    {sections.length === 0 ? (
+                      <div className="p-4 rounded-md border border-dashed border-slate-300 bg-slate-50/70 text-center space-y-2">
+                        <p className="text-xs text-slate-500">No sections yet for this page.</p>
+                        <PanelButton
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => setSections([{ heading: 'Overview', body: '', cta_label: '', cta_url: '' }])}
+                        >
+                          <Plus className="w-3 h-3" /> Add First Section
+                        </PanelButton>
+                      </div>
+                    ) : (
+                      sections.map((sec, idx) => (
+                        <div key={idx} className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-semibold uppercase text-slate-500 px-1.5 py-0.5 rounded bg-white border border-slate-200">
+                              Section {idx + 1}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <PanelButton
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                disabled={idx === 0}
+                                title="Move Up"
+                                onClick={() =>
+                                  setSections((prev) => {
+                                    if (idx === 0) return prev;
+                                    const next = [...prev];
+                                    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                    return next;
+                                  })
+                                }
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </PanelButton>
+                              <PanelButton
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                disabled={idx === sections.length - 1}
+                                title="Move Down"
+                                onClick={() =>
+                                  setSections((prev) => {
+                                    if (idx >= prev.length - 1) return prev;
+                                    const next = [...prev];
+                                    [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                    return next;
+                                  })
+                                }
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </PanelButton>
+                              <PanelButton
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                title="Duplicate Section"
+                                onClick={() =>
+                                  setSections((prev) => {
+                                    const next = [...prev];
+                                    next.splice(idx + 1, 0, { ...sec });
+                                    return next;
+                                  })
+                                }
+                              >
+                                <Copy className="w-3 h-3" />
+                              </PanelButton>
+                              <PanelButton
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                className="text-rose-600 hover:bg-rose-50"
+                                onClick={() => setSections((prev) => prev.filter((_, i) => i !== idx))}
+                              >
+                                Remove
+                              </PanelButton>
+                            </div>
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Section Heading"
+                            value={sec.heading || ''}
+                            onChange={(e) =>
+                              setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, heading: e.target.value } : s)))
+                            }
+                            className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-xs font-medium"
+                          />
+                          <textarea
+                            rows={3}
+                            placeholder="Section body content..."
+                            value={sec.body || ''}
+                            onChange={(e) =>
+                              setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, body: e.target.value } : s)))
+                            }
+                            className="w-full px-2.5 py-2 rounded border border-slate-200 bg-white text-xs"
+                          />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              placeholder="Optional Section CTA Label"
+                              value={sec.cta_label || ''}
+                              onChange={(e) =>
+                                setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, cta_label: e.target.value } : s)))
+                              }
+                              className="h-8 px-2.5 rounded border border-slate-200 bg-white text-xs"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Optional Section CTA URL (e.g. /contact)"
+                              value={sec.cta_url || ''}
+                              onChange={(e) =>
+                                setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, cta_url: e.target.value } : s)))
+                              }
+                              className="h-8 px-2.5 rounded border border-slate-200 bg-white font-mono text-xs"
+                            />
+                          </div>
+                        </div>
+                      ))
+                    )}
+                    {sections.length > 0 && (
+                      <div className="flex justify-end">
+                        <PanelButton
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => setSections((prev) => [...prev, { heading: '', body: '', cta_label: '', cta_url: '' }])}
+                        >
+                          <Plus className="w-3 h-3" /> Add Another Section
+                        </PanelButton>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    {can('cms.edit') && (
+                      <PanelButton
+                        type="button"
+                        size="sm"
+                        loading={savePage.isPending}
+                        onClick={() => savePage.mutate()}
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Save Draft</span>
+                      </PanelButton>
+                    )}
+
+                    {selected.id > 0 && can('cms.publish') && (
+                      <div className="flex items-center gap-2">
+                        <div className="w-56">
+                          <KDRDateTimePicker
+                            uiSize="sm"
+                            value={scheduleAt || null}
+                            onChange={(iso) => setScheduleAt(iso || '')}
+                            placeholder="Schedule publish time..."
+                            disablePast
+                          />
+                        </div>
+                        <PanelButton
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={!scheduleAt || publishPage.isPending}
+                          onClick={() => publishPage.mutate(scheduleAt)}
+                        >
+                          Schedule
+                        </PanelButton>
+                      </div>
+                    )}
+                  </div>
+
+                  {selected.id > 0 && revisions.length > 0 && (
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      <span className="text-[11px] font-mono text-slate-500 block">Revisions ({revisions.length})</span>
+                      <div className="flex flex-wrap gap-2">
+                        {revisions.slice(0, 6).map((r) => (
+                          <PanelButton
+                            key={r.id}
+                            type="button"
+                            variant="secondary"
+                            size="xs"
+                            onClick={async () => {
+                              try {
+                                const restored = (
+                                  await panelApi.post<PageRecord>(`/pages/${selected.id}/restore/`, { revision_id: r.id })
+                                ).data;
+                                selectPage(restored);
+                                setFeedback(`Restored v${r.revision_number} into draft.`);
+                              } catch (err: unknown) {
+                                const e = err as { response?: { data?: unknown }; message?: string };
+                                setFeedback(`Restore error: ${JSON.stringify(e.response?.data || e.message)}`);
+                              }
+                            }}
+                          >
+                            <RotateCcw className="w-3 h-3" /> v{r.revision_number}
+                          </PanelButton>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {selected.id > 0 && revisions.length > 0 && (
-                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                    <span className="text-[11px] font-mono text-slate-500 block">Revisions ({revisions.length})</span>
-                    <div className="flex flex-wrap gap-2">
-                      {revisions.slice(0, 6).map((r) => (
-                        <PanelButton
-                          key={r.id}
-                          type="button"
-                          variant="secondary"
-                          size="xs"
-                          onClick={async () => {
-                            try {
-                              const restored = (
-                                await panelApi.post<PageRecord>(`/pages/${selected.id}/restore/`, { revision_id: r.id })
-                              ).data;
-                              selectPage(restored);
-                              setFeedback(`Restored v${r.revision_number} into draft.`);
-                            } catch (err: unknown) {
-                              const e = err as { response?: { data?: unknown }; message?: string };
-                              setFeedback(`Restore error: ${JSON.stringify(e.response?.data || e.message)}`);
-                            }
-                          }}
-                        >
-                          <RotateCcw className="w-3 h-3" /> v{r.revision_number}
-                        </PanelButton>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </PanelCard>
             )}
           </div>

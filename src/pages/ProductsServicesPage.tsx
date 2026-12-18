@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Check, Eye, ImagePlus, Layers, Plus, RotateCcw, Save, ServerCog, Trash2, Wrench } from 'lucide-react';
 import { panelApi, PUBLIC_SITE_URL } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { SectionFAQManager, SectionPricingManager } from '../components/cms/SectionCommerceBlocks';
-import { KDRConfirmDialog, KDRInput, KDRSelect, KDRSwitch, KDRTextarea } from '../components/ui/FormControls';
+import { KDRCheckbox, KDRConfirmDialog, KDRInput, KDRSelect, KDRSwitch, KDRTextarea } from '../components/ui/FormControls';
 import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface ProductItem {
@@ -237,8 +237,8 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
         {tabStrip}
         {can('cms.edit') && (
           <PanelButton
@@ -272,53 +272,55 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
         <PanelCard
           className={`${
             selected ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12'
-          } divide-y divide-slate-100 overflow-hidden`}
+          } lg:h-full lg:min-h-0 flex flex-col overflow-hidden`}
         >
-          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
+          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between shrink-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Products ({products.length})
             </span>
           </div>
-          {isLoading ? (
-            <div className="p-4 space-y-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-11 bg-slate-100 rounded animate-pulse" />
-              ))}
-            </div>
-          ) : products.length === 0 ? (
-            <EmptyState
-              icon={<Layers className="w-5 h-5" />}
-              title="No products yet"
-              description="Create your first software product to publish it on the landing site."
-            />
-          ) : (
-            products.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => selectProduct(p)}
-                className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors hover:bg-slate-50 ${
-                  selected?.id === p.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 truncate">{p.name}</p>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    /{p.slug} • {p.features.length} features
-                  </span>
-                </div>
-                <StatusBadge status={p.is_published ? p.status : 'draft'} />
-              </button>
-            ))
-          )}
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {isLoading ? (
+              <div className="p-4 space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-11 bg-slate-100 rounded animate-pulse" />
+                ))}
+              </div>
+            ) : products.length === 0 ? (
+              <EmptyState
+                icon={<Layers className="w-5 h-5" />}
+                title="No products yet"
+                description="Create your first software product to publish it on the landing site."
+              />
+            ) : (
+              products.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => selectProduct(p)}
+                  className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors hover:bg-slate-50 ${
+                    selected?.id === p.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{p.name}</p>
+                    <span className="font-mono text-[11px] text-slate-400">
+                      /{p.slug} • {p.features.length} features
+                    </span>
+                  </div>
+                  <StatusBadge status={p.is_published ? p.status : 'draft'} />
+                </button>
+              ))
+            )}
+          </div>
         </PanelCard>
 
         {selected && (
-          <PanelCard className="lg:col-span-8 xl:col-span-9 p-5 space-y-5">
+          <PanelCard className="lg:col-span-8 xl:col-span-9 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
@@ -517,19 +519,18 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
                       onChange={(e) => setNewFeatDesc(e.target.value)}
                       className="min-w-[220px]"
                     />
-                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 px-2">
-                      <input
-                        type="checkbox"
+                    <div className="px-2">
+                      <KDRCheckbox
+                        size="sm"
                         checked={isRoadmap}
-                        onChange={(e) => setIsRoadmap(e.target.checked)}
-                        className="rounded border-slate-300 text-[#0062E3] focus:ring-[#0062E3]"
+                        onChange={setIsRoadmap}
+                        label="Roadmap"
                       />
-                      Roadmap
-                    </label>
+                    </div>
                     <PanelButton
                       type="button"
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       loading={addFeature.isPending}
                       disabled={!newFeatTitle.trim()}
                       onClick={() => addFeature.mutate()}
@@ -762,8 +763,8 @@ const ServicesOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
         {tabStrip}
         {can('cms.edit') && (
           <PanelButton
@@ -793,51 +794,53 @@ const ServicesOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
         <PanelCard
           className={`${
             selected ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12'
-          } divide-y divide-slate-100 overflow-hidden`}
+          } lg:h-full lg:min-h-0 flex flex-col overflow-hidden`}
         >
-          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100">
+          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 shrink-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Services ({services.length})
             </span>
           </div>
-          {isLoading ? (
-            <div className="p-4 space-y-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-11 bg-slate-100 rounded animate-pulse" />
-              ))}
-            </div>
-          ) : services.length === 0 ? (
-            <EmptyState
-              icon={<ServerCog className="w-5 h-5" />}
-              title="No services yet"
-              description="Add an engineering service to display on the website."
-            />
-          ) : (
-            services.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => selectService(s)}
-                className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors hover:bg-slate-50 ${
-                  selected?.id === s.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 truncate">{s.name}</p>
-                  <span className="font-mono text-[11px] text-slate-400">/{s.slug}</span>
-                </div>
-                <StatusBadge status={s.is_active ? 'active' : 'draft'} />
-              </button>
-            ))
-          )}
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {isLoading ? (
+              <div className="p-4 space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-11 bg-slate-100 rounded animate-pulse" />
+                ))}
+              </div>
+            ) : services.length === 0 ? (
+              <EmptyState
+                icon={<ServerCog className="w-5 h-5" />}
+                title="No services yet"
+                description="Add an engineering service to display on the website."
+              />
+            ) : (
+              services.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => selectService(s)}
+                  className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition-colors hover:bg-slate-50 ${
+                    selected?.id === s.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{s.name}</p>
+                    <span className="font-mono text-[11px] text-slate-400">/{s.slug}</span>
+                  </div>
+                  <StatusBadge status={s.is_active ? 'active' : 'draft'} />
+                </button>
+              ))
+            )}
+          </div>
         </PanelCard>
 
         {selected && (
-          <PanelCard className="lg:col-span-8 xl:col-span-9 p-5 space-y-5">
+          <PanelCard className="lg:col-span-8 xl:col-span-9 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5 min-w-0">
                 <h3 className="text-sm font-semibold text-slate-900 truncate">
@@ -993,7 +996,7 @@ const ServicesOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
                     <PanelButton
                       type="button"
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       loading={addBenefit.isPending}
                       disabled={!newBenTitle.trim()}
                       onClick={() => addBenefit.mutate()}
@@ -1035,7 +1038,7 @@ const SectionTabStrip: React.FC<{
   bordered?: boolean;
 }> = ({ active, onChange, mainLabel, bordered = false }) => (
   <div
-    className={`flex flex-wrap items-center gap-1.5 text-xs ${
+    className={`shrink-0 flex flex-wrap items-center gap-1.5 text-xs ${
       bordered ? 'border-b border-slate-200 pb-2.5' : ''
     }`}
   >
@@ -1077,7 +1080,7 @@ export const ProductsPage: React.FC = () => {
     return <ProductsOverview tabStrip={<SectionTabStrip active={tab} onChange={setTab} mainLabel={`Products & Specs (${products.length})`} />} />;
   }
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3.5">
       <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Products & Specs (${products.length})`} bordered />
       {tab === 'pricing' ? (
         <SectionPricingManager scope="products" products={products} title="Products Section Pricing" />
@@ -1098,7 +1101,7 @@ export const ServicesPage: React.FC = () => {
     return <ServicesOverview tabStrip={<SectionTabStrip active={tab} onChange={setTab} mainLabel={`Services & Benefits (${services.length})`} />} />;
   }
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3.5">
       <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Services & Benefits (${services.length})`} bordered />
       {tab === 'pricing' ? (
         <SectionPricingManager scope="services" title="Services Section Pricing" />
@@ -1109,45 +1112,58 @@ export const ServicesPage: React.FC = () => {
   );
 };
 
-interface ToolPageRecord {
+interface ToolRecord {
   id: number;
-  title: string;
+  name: string;
   slug: string;
-  summary: string;
-  draft_sections: Array<{ heading?: string; body?: string }>;
-  cta_label: string;
-  cta_url: string;
+  role: string;
+  tagline: string;
+  badge: string;
   status: string;
+  accent_color: string;
+  logo_url: string;
+  starting_price: string;
+  platform: string;
+  audience: string;
+  short_description: string;
+  long_description: string;
+  license_name: string;
+  license_price: number;
+  license_price_display: string;
+  license_billing_period: string;
+  license_tagline: string;
+  license_features: string[];
+  stats: Array<{ value: string; label: string; description: string }>;
+  workflow_headline: string;
+  workflow_subheadline: string;
+  workflow_steps: Array<{ stepNumber: string; title: string; subtitle: string; detail: string; outcome: string }>;
+  key_highlights: string[];
+  features: Array<{ title: string; description: string; iconName?: string }>;
+  system_requirements: string[];
+  faqs: Array<{ question: string; answer: string }>;
+  display_order: number;
+  is_published: boolean;
+  draft_payload?: Record<string, unknown> | null;
 }
 
 const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) => {
   const { can } = useAuth();
   const qc = useQueryClient();
-  const [selected, setSelected] = useState<ToolPageRecord | null>(null);
-  const [title, setTitle] = useState('');
-  const [slug, setSlug] = useState('');
-  const [summary, setSummary] = useState('');
-  const [ctaLabel, setCtaLabel] = useState('Try Tool');
-  const [ctaUrl, setCtaUrl] = useState('/#contact');
-  const [sections, setSections] = useState<Array<{ heading?: string; body?: string }>>([]);
+  const [selected, setSelected] = useState<ToolRecord | null>(null);
+  const [form, setForm] = useState<Partial<ToolRecord>>({});
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [confirmDeleteTool, setConfirmDeleteTool] = useState<ToolPageRecord | null>(null);
+  const [confirmDeleteTool, setConfirmDeleteTool] = useState<ToolRecord | null>(null);
 
-  const { data: allPages = [], isLoading } = useQuery({
-    queryKey: ['panel-pages'],
-    queryFn: async () => (await panelApi.get<ToolPageRecord[]>('/pages/')).data,
+  const { data: tools = [], isLoading } = useQuery({
+    queryKey: ['panel-tools'],
+    queryFn: async () => (await panelApi.get<ToolRecord[]>('/tools/')).data,
   });
-  const tools = useMemo(() => allPages.filter((p) => p.slug.startsWith('tool-')), [allPages]);
 
-  const openTool = (t: ToolPageRecord) => {
+  const openTool = (t: ToolRecord) => {
+    const draft = (t.draft_payload && typeof t.draft_payload === 'object' ? t.draft_payload : {}) as Partial<ToolRecord>;
     setSelected(t);
-    setTitle(t.title);
-    setSlug(t.slug);
-    setSummary(t.summary || '');
-    setCtaLabel(t.cta_label || 'Try Tool');
-    setCtaUrl(t.cta_url || '/#contact');
-    setSections(t.draft_sections || []);
+    setForm({ ...t, ...draft });
     setPreviewUrl(null);
     setFeedback(null);
   };
@@ -1157,66 +1173,117 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
   }, [tools, selected]);
 
   const { data: revisions = [] } = useQuery({
-    queryKey: ['page-revisions', selected?.id],
+    queryKey: ['tool-revisions', selected?.id],
     enabled: Boolean(selected?.id),
     queryFn: async () =>
-      (await panelApi.get<Array<{ id: number; revision_number: number }>>(`/pages/${selected!.id}/revisions/`)).data,
+      (await panelApi.get<Array<{ id: number; revision_number: number }>>(`/tools/${selected!.id}/revisions/`)).data,
   });
 
-  const startNewTool = (preset?: { title: string; slug: string }) => {
-    openTool({
+  const startNewTool = (preset?: { name: string; slug: string }) => {
+    const blank: ToolRecord = {
       id: 0,
-      title: preset?.title || '',
-      slug: preset?.slug || 'tool-',
-      summary: '',
-      draft_sections: [{ heading: 'Capabilities', body: '' }],
-      cta_label: 'Try Tool',
-      cta_url: '/#contact',
-      status: 'draft',
-    });
+      name: preset?.name || '',
+      slug: preset?.slug || '',
+      role: 'Desktop Productivity Utility',
+      tagline: '',
+      badge: 'Utility',
+      status: 'Available',
+      accent_color: '#0062E3',
+      logo_url: '',
+      starting_price: '₹199',
+      platform: 'Windows Desktop (Offline)',
+      audience: 'Print Bureaus, Schools & Offices',
+      short_description: '',
+      long_description: '',
+      license_name: preset?.name ? `${preset.name} Lifetime License` : 'Lifetime License',
+      license_price: 199,
+      license_price_display: '₹199',
+      license_billing_period: 'Lifetime',
+      license_tagline: '',
+      license_features: [],
+      stats: [],
+      workflow_headline: '',
+      workflow_subheadline: '',
+      workflow_steps: [],
+      key_highlights: [],
+      features: [],
+      system_requirements: [],
+      faqs: [],
+      display_order: tools.length + 1,
+      is_published: false,
+    };
+    openTool(blank);
   };
 
   const saveTool = useMutation({
     mutationFn: async () => {
-      const normSlug = slug.startsWith('tool-') ? slug : `tool-${slugify(slug || title)}`;
+      const cleanSlug = (form.slug || slugify(form.name || '')).replace(/^tool-/, '');
       const payload = {
-        title: title.trim(),
-        slug: normSlug,
-        summary,
-        cta_label: ctaLabel,
-        cta_url: ctaUrl,
-        draft_sections: sections,
+        name: (form.name || '').trim(),
+        slug: cleanSlug,
+        role: form.role || '',
+        tagline: form.tagline || '',
+        badge: form.badge || 'Utility',
+        status: form.status || 'Available',
+        accent_color: form.accent_color || '#0062E3',
+        logo_url: form.logo_url || '',
+        starting_price: form.starting_price || '₹199',
+        platform: form.platform || '',
+        audience: form.audience || '',
+        short_description: form.short_description || '',
+        long_description: form.long_description || '',
+        license_name: form.license_name || '',
+        license_price: Number(form.license_price || 199),
+        license_price_display: form.license_price_display || form.starting_price || '₹199',
+        license_billing_period: form.license_billing_period || 'Lifetime',
+        license_tagline: form.license_tagline || '',
+        license_features: form.license_features || [],
+        key_highlights: form.key_highlights || [],
+        features: form.features || [],
+        system_requirements: form.system_requirements || [],
+        workflow_headline: form.workflow_headline || '',
+        workflow_subheadline: form.workflow_subheadline || '',
+        workflow_steps: form.workflow_steps || [],
+        stats: form.stats || [],
+        faqs: form.faqs || [],
+        display_order: Number(form.display_order || 0),
+        is_published: Boolean(form.is_published),
       };
       if (selected && selected.id > 0) {
-        return (await panelApi.patch<ToolPageRecord>(`/pages/${selected.id}/`, payload)).data;
+        return (
+          await panelApi.patch<ToolRecord>(`/tools/${selected.id}/`, {
+            ...payload,
+            draft_payload: payload,
+          })
+        ).data;
       }
-      return (await panelApi.post<ToolPageRecord>('/pages/', payload)).data;
+      return (await panelApi.post<ToolRecord>('/tools/', payload)).data;
     },
     onSuccess: (saved) => {
       openTool(saved);
-      setFeedback(`Saved tool "${saved.title}".`);
-      qc.invalidateQueries({ queryKey: ['panel-pages'] });
+      setFeedback(`Saved tool "${saved.name}".`);
+      qc.invalidateQueries({ queryKey: ['panel-tools'] });
     },
     onError: (err) => setFeedback(extractError(err, 'Save tool')),
   });
 
   const publishTool = useMutation({
-    mutationFn: async (id: number) => (await panelApi.post<ToolPageRecord>(`/pages/${id}/publish/`, {})).data,
+    mutationFn: async (id: number) => (await panelApi.post<ToolRecord>(`/tools/${id}/publish/`, {})).data,
     onSuccess: (saved) => {
       openTool(saved);
-      setFeedback(`Published tool "${saved.title}".`);
-      qc.invalidateQueries({ queryKey: ['panel-pages'] });
+      setFeedback(`Published tool "${saved.name}".`);
+      qc.invalidateQueries({ queryKey: ['panel-tools'] });
     },
     onError: (err) => setFeedback(extractError(err, 'Publish tool')),
   });
 
   const deleteTool = useMutation({
-    mutationFn: async (id: number) => panelApi.delete(`/pages/${id}/`),
+    mutationFn: async (id: number) => panelApi.delete(`/tools/${id}/`),
     onSuccess: () => {
       setConfirmDeleteTool(null);
       setSelected(null);
       setFeedback('Tool deleted.');
-      qc.invalidateQueries({ queryKey: ['panel-pages'] });
+      qc.invalidateQueries({ queryKey: ['panel-tools'] });
     },
     onError: (err) => {
       setConfirmDeleteTool(null);
@@ -1227,16 +1294,16 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
   const handlePreview = async () => {
     if (!selected || selected.id <= 0) return;
     try {
-      const res = await panelApi.post<{ token: string }>(`/pages/${selected.id}/preview-token/`);
-      setPreviewUrl(`${PUBLIC_SITE_URL}/pages/${selected.slug}?preview_token=${encodeURIComponent(res.data.token)}`);
+      const res = await panelApi.post<{ token: string }>(`/tools/${selected.id}/preview-token/`);
+      setPreviewUrl(`${PUBLIC_SITE_URL}/tools/${selected.slug}?preview_token=${encodeURIComponent(res.data.token)}`);
     } catch (err) {
       setFeedback(extractError(err, 'Preview error'));
     }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
         {tabStrip}
         {can('cms.edit') && (
           <PanelButton type="button" size="sm" onClick={() => startNewTool()}>
@@ -1246,70 +1313,72 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
       </div>
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
         <PanelCard
-          className={`${selected ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12'} divide-y divide-slate-100 overflow-hidden`}
+          className={`${selected ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12'} lg:h-full lg:min-h-0 flex flex-col overflow-hidden`}
         >
-          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100">
+          <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-100 shrink-0">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Tools ({tools.length})
             </span>
           </div>
-          {isLoading ? (
-            <div className="p-4 text-xs text-slate-500">Loading tools...</div>
-          ) : tools.length === 0 ? (
-            <EmptyState
-              icon={<Wrench className="w-5 h-5" />}
-              title="No tools created yet"
-              description="Add utility tools like CorelMate, PDFsMate, TaskMate, or FolderMate."
-              action={
-                can('cms.edit') ? (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {[
-                      ['CorelMate', 'tool-corelmate'],
-                      ['PDFsMate', 'tool-pdfsmate'],
-                      ['TaskMate', 'tool-taskmate'],
-                      ['FolderMate', 'tool-foldermate'],
-                    ].map(([n, s]) => (
-                      <PanelButton
-                        key={s}
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        onClick={() => startNewTool({ title: n, slug: s })}
-                      >
-                        + {n}
-                      </PanelButton>
-                    ))}
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {isLoading ? (
+              <div className="p-4 text-xs text-slate-500">Loading tools...</div>
+            ) : tools.length === 0 ? (
+              <EmptyState
+                icon={<Wrench className="w-5 h-5" />}
+                title="No tools created yet"
+                description="Add utility tools like CorelMate, PDFsMate, TaskMate, or FolderMate."
+                action={
+                  can('cms.edit') ? (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {[
+                        ['CorelMate', 'corelmate'],
+                        ['PDFsMate', 'pdfsmate'],
+                        ['TaskMate', 'taskmate'],
+                        ['FolderMate', 'foldermate'],
+                      ].map(([n, s]) => (
+                        <PanelButton
+                          key={s}
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => startNewTool({ name: n, slug: s })}
+                        >
+                          + {n}
+                        </PanelButton>
+                      ))}
+                    </div>
+                  ) : undefined
+                }
+              />
+            ) : (
+              tools.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => openTool(t)}
+                  className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
+                    selected?.id === t.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-900 truncate">{t.name}</p>
+                    <span className="font-mono text-[11px] text-slate-400">/tools/{t.slug}/</span>
                   </div>
-                ) : undefined
-              }
-            />
-          ) : (
-            tools.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => openTool(t)}
-                className={`w-full text-left px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
-                  selected?.id === t.id ? 'bg-blue-50/70 border-l-2 border-l-[#0062E3]' : ''
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-900 truncate">{t.title}</p>
-                  <span className="font-mono text-[11px] text-slate-400">/{t.slug}</span>
-                </div>
-                <StatusBadge status={t.status} />
-              </button>
-            ))
-          )}
+                  <StatusBadge status={t.is_published ? 'published' : 'draft'} />
+                </button>
+              ))
+            )}
+          </div>
         </PanelCard>
 
         {selected && (
-          <PanelCard className="lg:col-span-8 xl:col-span-9 p-5 space-y-4">
+          <PanelCard className="lg:col-span-8 xl:col-span-9 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <h3 className="text-sm font-semibold text-slate-900">
-                {selected.id > 0 ? selected.title : 'Create New Tool'}
+                {selected.id > 0 ? selected.name : 'Create New Tool'}
               </h3>
               {selected.id > 0 && (
                 <div className="flex items-center gap-2">
@@ -1344,57 +1413,128 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <KDRInput
                 label="Tool Name"
                 required
-                value={title}
+                value={form.name || ''}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setTitle(val);
-                  if (selected.id === 0) setSlug(`tool-${slugify(val)}`);
+                  setForm((f) => ({ ...f, name: val, ...(selected.id === 0 ? { slug: slugify(val) } : {}) }));
                 }}
               />
               <KDRInput
-                label="Slug (tool-* prefix)"
+                label="Slug"
                 required
                 className="font-mono"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
+                value={form.slug || ''}
+                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
+              />
+              <KDRInput
+                label="Role / Category"
+                value={form.role || ''}
+                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
               />
               <div className="sm:col-span-2">
-                <KDRTextarea label="Summary" rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />
+                <KDRInput label="Tagline" value={form.tagline || ''} onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))} />
               </div>
-              <KDRInput label="CTA Label" value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} />
-              <KDRInput
-                label="CTA / Download URL"
-                className="font-mono"
-                value={ctaUrl}
-                onChange={(e) => setCtaUrl(e.target.value)}
-              />
+              <KDRInput label="Badge" value={form.badge || ''} onChange={(e) => setForm((f) => ({ ...f, badge: e.target.value }))} />
+              <KDRSelect
+                label="Status"
+                value={form.status || 'Available'}
+                onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+              >
+                <option value="Available">Available</option>
+                <option value="Popular">Popular</option>
+                <option value="New">New</option>
+              </KDRSelect>
+              <KDRInput label="Starting Price" value={form.starting_price || ''} onChange={(e) => setForm((f) => ({ ...f, starting_price: e.target.value }))} />
+              <KDRInput label="Accent Color" className="font-mono" value={form.accent_color || ''} onChange={(e) => setForm((f) => ({ ...f, accent_color: e.target.value }))} />
+              <KDRInput label="Platform" value={form.platform || ''} onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))} />
+              <KDRInput label="Audience" value={form.audience || ''} onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value }))} />
+              <KDRInput label="Logo URL" className="font-mono" value={form.logo_url || ''} onChange={(e) => setForm((f) => ({ ...f, logo_url: e.target.value }))} />
+              <div className="sm:col-span-3">
+                <KDRTextarea label="Short Description" rows={2} value={form.short_description || ''} onChange={(e) => setForm((f) => ({ ...f, short_description: e.target.value }))} />
+              </div>
+              <div className="sm:col-span-3">
+                <KDRTextarea label="Long Description" rows={3} value={form.long_description || ''} onChange={(e) => setForm((f) => ({ ...f, long_description: e.target.value }))} />
+              </div>
+              <KDRInput label="License Plan Name" value={form.license_name || ''} onChange={(e) => setForm((f) => ({ ...f, license_name: e.target.value }))} />
+              <KDRInput label="License Numeric Price" type="number" value={form.license_price ?? 199} onChange={(e) => setForm((f) => ({ ...f, license_price: Number(e.target.value) }))} />
+              <KDRInput label="License Display Price" value={form.license_price_display || ''} onChange={(e) => setForm((f) => ({ ...f, license_price_display: e.target.value }))} />
+              <KDRInput label="License Billing Period" value={form.license_billing_period || ''} onChange={(e) => setForm((f) => ({ ...f, license_billing_period: e.target.value }))} />
+              <KDRInput label="Display Order" type="number" value={form.display_order ?? 0} onChange={(e) => setForm((f) => ({ ...f, display_order: Number(e.target.value) }))} />
+              <div className="flex items-end pb-1">
+                <KDRSwitch checked={Boolean(form.is_published)} onChange={(v) => setForm((f) => ({ ...f, is_published: v }))} label="Published" />
+              </div>
+              <div className="sm:col-span-3">
+                <KDRInput label="License Tagline" value={form.license_tagline || ''} onChange={(e) => setForm((f) => ({ ...f, license_tagline: e.target.value }))} />
+              </div>
+              <div className="sm:col-span-3">
+                <KDRTextarea
+                  label="License Features (one per line)"
+                  rows={3}
+                  value={(form.license_features || []).join('\n')}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      license_features: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean),
+                    }))
+                  }
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <KDRTextarea
+                  label="Key Highlights (one per line)"
+                  rows={2}
+                  value={(form.key_highlights || []).join('\n')}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      key_highlights: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean),
+                    }))
+                  }
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <KDRTextarea
+                  label="System Requirements (one per line)"
+                  rows={2}
+                  value={(form.system_requirements || []).join('\n')}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      system_requirements: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean),
+                    }))
+                  }
+                />
+              </div>
             </div>
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800">Tool Sections ({sections.length})</span>
+                <span className="text-xs font-semibold text-slate-800">Capabilities ({(form.features || []).length})</span>
                 <PanelButton
                   type="button"
                   variant="secondary"
                   size="xs"
-                  onClick={() => setSections((prev) => [...prev, { heading: '', body: '' }])}
+                  onClick={() => setForm((f) => ({ ...f, features: [...(f.features || []), { title: '', description: '' }] }))}
                 >
-                  <Plus className="w-3 h-3" /> Add Section
+                  <Plus className="w-3 h-3" /> Add Capability
                 </PanelButton>
               </div>
-              {sections.map((sec, idx) => (
+              {(form.features || []).map((feat, idx) => (
                 <div key={idx} className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <input
                       type="text"
-                      placeholder="Section Heading"
-                      value={sec.heading || ''}
+                      placeholder="Feature Title"
+                      value={feat.title || ''}
                       onChange={(e) =>
-                        setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, heading: e.target.value } : s)))
+                        setForm((f) => ({
+                          ...f,
+                          features: (f.features || []).map((item, i) => (i === idx ? { ...item, title: e.target.value } : item)),
+                        }))
                       }
                       className="flex-1 h-8 px-2.5 rounded border border-slate-200 bg-white text-xs"
                     />
@@ -1403,17 +1543,22 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
                       variant="ghost"
                       size="xs"
                       className="text-rose-600"
-                      onClick={() => setSections((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() =>
+                        setForm((f) => ({ ...f, features: (f.features || []).filter((_, i) => i !== idx) }))
+                      }
                     >
                       Remove
                     </PanelButton>
                   </div>
                   <textarea
-                    rows={3}
-                    placeholder="Details..."
-                    value={sec.body || ''}
+                    rows={2}
+                    placeholder="Description..."
+                    value={feat.description || ''}
                     onChange={(e) =>
-                      setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, body: e.target.value } : s)))
+                      setForm((f) => ({
+                        ...f,
+                        features: (f.features || []).map((item, i) => (i === idx ? { ...item, description: e.target.value } : item)),
+                      }))
                     }
                     className="w-full px-2.5 py-2 rounded border border-slate-200 bg-white text-xs"
                   />
@@ -1423,7 +1568,7 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
 
             {can('cms.edit') && (
               <div className="pt-2 border-t border-slate-100">
-                <PanelButton type="button" loading={saveTool.isPending} disabled={!title.trim()} onClick={() => saveTool.mutate()}>
+                <PanelButton type="button" loading={saveTool.isPending} disabled={!(form.name || '').trim()} onClick={() => saveTool.mutate()}>
                   <Save className="w-3.5 h-3.5" /> {saveTool.isPending ? 'Saving...' : 'Save Tool Draft'}
                 </PanelButton>
               </div>
@@ -1441,7 +1586,7 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
                     onClick={async () => {
                       try {
                         const restored = (
-                          await panelApi.post<ToolPageRecord>(`/pages/${selected.id}/restore/`, { revision_id: r.id })
+                          await panelApi.post<ToolRecord>(`/tools/${selected.id}/restore/`, { revision_id: r.id })
                         ).data;
                         openTool(restored);
                         setFeedback(`Restored v${r.revision_number} into draft.`);
@@ -1462,7 +1607,7 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
       <KDRConfirmDialog
         isOpen={Boolean(confirmDeleteTool)}
         title="Delete Tool"
-        message={`Permanently delete tool "${confirmDeleteTool?.title}"?`}
+        message={`Permanently delete tool "${confirmDeleteTool?.name}"?`}
         confirmLabel="Delete Tool"
         danger
         loading={deleteTool.isPending}
@@ -1475,16 +1620,16 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
 
 export const ToolsPage: React.FC = () => {
   const [tab, setTab] = useSectionTab();
-  const { data: allPages = [] } = useQuery({
-    queryKey: ['panel-pages'],
-    queryFn: async () => (await panelApi.get<ToolPageRecord[]>('/pages/')).data,
+  const { data: tools = [] } = useQuery({
+    queryKey: ['panel-tools'],
+    queryFn: async () => (await panelApi.get<ToolRecord[]>('/tools/')).data,
   });
-  const count = allPages.filter((p) => p.slug.startsWith('tool-')).length;
+  const count = tools.length;
   if (tab === 'overview') {
     return <ToolsOverview tabStrip={<SectionTabStrip active={tab} onChange={setTab} mainLabel={`Tools & Utilities (${count})`} />} />;
   }
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3.5">
       <SectionTabStrip active={tab} onChange={setTab} mainLabel={`Tools & Utilities (${count})`} bordered />
       {tab === 'pricing' ? (
         <SectionPricingManager scope="tools" title="Tools Section Pricing" />

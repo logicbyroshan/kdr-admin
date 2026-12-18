@@ -41,7 +41,6 @@ class AdminProfile(models.Model):
     ROLE_MARKETING_EXECUTIVE = 'marketing_executive'
     ROLE_SALES_MANAGER = 'sales_manager'
     ROLE_SALES_EXECUTIVE = 'sales_executive'
-    ROLE_MAIL_ADMIN = 'mail_admin'
     ROLE_VIEWER = 'viewer'
 
     ROLE_CHOICES = [
@@ -52,7 +51,6 @@ class AdminProfile(models.Model):
         (ROLE_MARKETING_EXECUTIVE, 'Marketing Executive'),
         (ROLE_SALES_MANAGER, 'Sales Manager'),
         (ROLE_SALES_EXECUTIVE, 'Sales Executive'),
-        (ROLE_MAIL_ADMIN, 'Mail Administrator'),
         (ROLE_VIEWER, 'Viewer'),
     ]
 

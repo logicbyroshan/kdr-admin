@@ -49,7 +49,9 @@ export const DevicePolicyGate: React.FC<{ children: React.ReactNode }> = ({ chil
         </div>
       </div>
 
-      <div className="hidden md:block min-h-screen">{children}</div>
+      <div className="hidden md:flex md:flex-col min-h-screen lg:h-full lg:min-h-0 lg:overflow-hidden">
+        {children}
+      </div>
     </>
   );
 };

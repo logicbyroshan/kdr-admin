@@ -3,9 +3,12 @@ from .models import SiteSettings, Statistic, TrustedClient
 
 
 class SiteSettingsSerializer(serializers.ModelSerializer):
+    site_name = serializers.ReadOnlyField(source='company_name')
+
     class Meta:
         model = SiteSettings
         fields = [
+            'site_name',
             'company_name',
             'tagline',
             'hero_headline',

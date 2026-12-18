@@ -6,18 +6,36 @@ services:
     container_name: kdr-backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     environment:
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env (min 32 chars)}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,kdrsoftwares.in,www.kdrsoftwares.in,admin.kdrsoftwares.in,panel.kdrsoftwares.in}
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,host.docker.internal,kdrsoftwares.in,www.kdrsoftwares.in,api.kdrsoftwares.in,admin.kdrsoftwares.in,panel.kdrsoftwares.in}
       PANEL_PUBLIC_URL: ${PANEL_PUBLIC_URL:-https://admin.kdrsoftwares.in}
+      DJANGO_COOKIE_DOMAIN: ${DJANGO_COOKIE_DOMAIN:-}
       DATABASE_URL: ${DATABASE_URL:-}
       POSTGRES_DB: ${POSTGRES_DB:-kdr_db}
       POSTGRES_USER: ${POSTGRES_USER:-kdr_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_HOST: ${POSTGRES_HOST:-db}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-kdr_admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-contact@kdrsoftwares.in}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_ON_START: ${BOOTSTRAP_ADMIN_ON_START:-false}
+      AUTO_SEED_DEFAULTS: ${AUTO_SEED_DEFAULTS:-true}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      KDR_HOME_URL: ${KDR_HOME_URL:-https://kdrsoftwares.in}
+      KDR_MAIL_URL: ${KDR_MAIL_URL:-https://mail.kdrsoftwares.in}
+      KDR_MAIL_API_URL: ${KDR_MAIL_API_URL:-http://127.0.0.1:8001}
+      KDR_CRUST_URL: ${KDR_CRUST_URL:-https://crust.kdrsoftwares.in}
+      KDR_CRUST_API_URL: ${KDR_CRUST_API_URL:-http://127.0.0.1:8002}
     depends_on:
       db:
         condition: service_healthy
@@ -29,7 +47,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 15s
+      start_period: 25s
 
   kdr-admin:
     build:
@@ -45,7 +63,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "5189:80"
+      - "${FRONTEND_PORT:-5189}:80"
     environment:
       API_UPSTREAM: http://backend:8000
     healthcheck:
@@ -62,7 +80,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kdr_db}
       POSTGRES_USER: ${POSTGRES_USER:-kdr_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - kdr_postgres_data:/var/lib/postgresql/data
     healthcheck:

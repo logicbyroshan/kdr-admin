@@ -40,24 +40,31 @@ class EnquiryCreateView(APIView):
 
         validated = serializer.validated_data
         phone = (validated.get("phone") or "").strip()
+        email = (validated.get("email") or "").strip()
         subject = (validated.get("subject") or "").strip()
 
-        # Duplicate submission guard within 2 minutes for same phone + subject
+        # Duplicate submission guard within 2 minutes for same phone (or email when phone omitted) + subject
+        recent_cutoff = timezone.now() - timedelta(minutes=2)
+        duplicate = None
         if phone:
-            recent_cutoff = timezone.now() - timedelta(minutes=2)
             duplicate = Enquiry.objects.filter(
                 phone=phone, subject=subject, created_at__gte=recent_cutoff
             ).first()
-            if duplicate:
-                return Response(
-                    {
-                        "success": True,
-                        "message": "Your enquiry has already been received. Our team will contact you shortly.",
-                        "id": duplicate.id,
-                        "duplicate_prevented": True,
-                    },
-                    status=status.HTTP_200_OK,
-                )
+        elif email:
+            duplicate = Enquiry.objects.filter(
+                email__iexact=email, subject=subject, created_at__gte=recent_cutoff
+            ).first()
+
+        if duplicate:
+            return Response(
+                {
+                    "success": True,
+                    "message": "Your enquiry has already been received. Our team will contact you shortly.",
+                    "id": duplicate.id,
+                    "duplicate_prevented": True,
+                },
+                status=status.HTTP_200_OK,
+            )
 
         # Extract client IP
         x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
@@ -82,12 +89,36 @@ class EnquiryCreateView(APIView):
 
     def _send_notifications(self, enquiry):
         try:
-            from apps.mail.models import MailboxAccount
-            from apps.mail.services import handle_enquiry_notifications
+            webhook_url = (getattr(settings, "KDR_MAIL_ENQUIRY_WEBHOOK", "") or "").strip()
+            webhook_secret = (getattr(settings, "KDR_MAIL_WEBHOOK_SECRET", "") or "").strip()
+            if webhook_url and webhook_secret:
+                import json
+                from urllib.request import Request, urlopen
 
-            if MailboxAccount.objects.filter(is_active=True).exists():
-                handle_enquiry_notifications(enquiry)
-                return
+                payload = json.dumps({
+                    "id": enquiry.id,
+                    "full_name": enquiry.full_name,
+                    "email": enquiry.email,
+                    "phone": enquiry.phone,
+                    "company_name": enquiry.company_name,
+                    "enquiry_type": enquiry.enquiry_type,
+                    "enquiry_type_display": enquiry.get_enquiry_type_display(),
+                    "preferred_contact_method": enquiry.preferred_contact_method,
+                    "subject": enquiry.subject,
+                    "message": enquiry.message,
+                    "source_page": enquiry.source_page,
+                }).encode("utf-8")
+                req = Request(
+                    webhook_url,
+                    data=payload,
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-KDR-Mail-Secret": webhook_secret,
+                    },
+                    method="POST",
+                )
+                with urlopen(req, timeout=3):
+                    return
 
             subject = f"[New KDR Lead #{enquiry.id}] {enquiry.get_enquiry_type_display()} - {enquiry.company_name or enquiry.full_name}"
             body = (

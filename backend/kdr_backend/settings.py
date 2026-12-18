@@ -37,10 +37,14 @@ if not DEBUG and (
 ):
     raise ImproperlyConfigured("DJANGO_SECRET_KEY is weak or uses a hardcoded fallback in production.")
 
-ALLOWED_HOSTS = os.environ.get(
-    "DJANGO_ALLOWED_HOSTS",
-    "*" if DEBUG else "localhost,127.0.0.1,kdrsoftwares.in,www.kdrsoftwares.in,api.kdrsoftwares.in,admin.kdrsoftwares.in,panel.kdrsoftwares.in",
-).split(",")
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS",
+        "*" if DEBUG else "localhost,127.0.0.1,backend,host.docker.internal,kdrsoftwares.in,www.kdrsoftwares.in,api.kdrsoftwares.in,admin.kdrsoftwares.in,panel.kdrsoftwares.in",
+    ).split(",")
+    if h.strip()
+]
 
 # Application definition
 INSTALLED_APPS = [
@@ -54,6 +58,7 @@ INSTALLED_APPS = [
     # Local KDR Apps
     "apps.core",
     "apps.products",
+    "apps.tools",
     "apps.services",
     "apps.portfolio",
     "apps.testimonials",
@@ -62,8 +67,6 @@ INSTALLED_APPS = [
     "apps.enquiries",
     "apps.panel_auth",
     "apps.cms",
-    "apps.km",
-    "apps.mail",
 ]
 
 MIDDLEWARE = [
@@ -244,6 +247,13 @@ SESSION_COOKIE_DOMAIN = os.environ.get("DJANGO_COOKIE_DOMAIN") or None
 CSRF_COOKIE_DOMAIN = os.environ.get("DJANGO_COOKIE_DOMAIN") or None
 PANEL_PUBLIC_URL = os.environ.get("PANEL_PUBLIC_URL", "https://admin.kdrsoftwares.in")
 
+# Optional KDR Ecosystem Service URLs (decoupled today; ready for future cross-app integration)
+KDR_HOME_URL = os.environ.get("KDR_HOME_URL", "https://kdrsoftwares.in")
+KDR_MAIL_URL = os.environ.get("KDR_MAIL_URL", "https://mail.kdrsoftwares.in")
+KDR_MAIL_API_URL = os.environ.get("KDR_MAIL_API_URL", "http://127.0.0.1:8001")
+KDR_CRUST_URL = os.environ.get("KDR_CRUST_URL", "https://crust.kdrsoftwares.in")
+KDR_CRUST_API_URL = os.environ.get("KDR_CRUST_API_URL", "http://127.0.0.1:8002")
+
 # Email Configuration (SMTP)
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND",
@@ -272,6 +282,7 @@ SECURE_SSL_REDIRECT = (
     os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "True" if not DEBUG else "False").lower()
     in ("true", "1", "yes")
 )
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/?$"]
 SECURE_HSTS_SECONDS = 31536000 if not DEBUG else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

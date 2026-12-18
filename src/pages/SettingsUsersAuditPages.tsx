@@ -4,7 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Check, KeyRound, Plus, Save, Shield, Trash2, Unlock, UserPlus } from 'lucide-react';
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { KDRConfirmDialog, KDRInput, KDRSelect, KDRSwitch } from '../components/ui/FormControls';
+import { KDRCheckbox, KDRConfirmDialog, KDRInput, KDRSelect, KDRSwitch } from '../components/ui/FormControls';
 import {
   AlertBanner,
   DataTable,
@@ -74,20 +74,36 @@ export const SettingsSecurityPage: React.FC = () => {
     }
   };
 
-  const siteLabels: Record<string, string> = {
-    company_name: 'Company Name',
-    general_email: 'General Email',
-    support_email: 'Support Email',
-    location_text: 'Location',
-    social_linkedin: 'LinkedIn URL',
-    social_github: 'GitHub URL',
-  };
+  const siteFields: Array<{ key: string; label: string; wide?: boolean }> = [
+    { key: 'company_name', label: 'Company Name' },
+    { key: 'tagline', label: 'Tagline', wide: true },
+    { key: 'general_email', label: 'General Email' },
+    { key: 'support_email', label: 'Support Email' },
+    { key: 'location_text', label: 'Location' },
+    { key: 'hero_headline', label: 'Hero Headline', wide: true },
+    { key: 'hero_subheadline', label: 'Hero Subheadline', wide: true },
+    { key: 'hero_video_url', label: 'Hero Video URL' },
+    { key: 'footer_description', label: 'Footer Description', wide: true },
+    { key: 'map_embed_url', label: 'Google Maps Embed URL', wide: true },
+    { key: 'social_linkedin', label: 'LinkedIn URL' },
+    { key: 'social_twitter', label: 'Twitter / X URL' },
+    { key: 'social_github', label: 'GitHub URL' },
+    { key: 'social_youtube', label: 'YouTube URL' },
+    { key: 'meta_title', label: 'Default Meta Title', wide: true },
+    { key: 'meta_description', label: 'Default Meta Description', wide: true },
+  ];
+
+  const buildSitePayload = () =>
+    siteFields.reduce<Record<string, string>>((acc, f) => {
+      acc[f.key] = effectiveSite[f.key] || '';
+      return acc;
+    }, {});
 
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5 space-y-4">
       {msg && <AlertBanner message={msg} onDismiss={() => setMsg(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         <PanelCard className="p-5 space-y-4">
           <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-[#0062E3]" /> Account Security ({user?.username})
@@ -230,20 +246,19 @@ export const SettingsSecurityPage: React.FC = () => {
 
         {can('cms.edit') && (
           <PanelCard className="lg:col-span-2 p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-900">Corporate Contact &amp; Social Configuration</h3>
+            <h3 className="text-sm font-semibold text-slate-900">Corporate Contact, Branding &amp; Social Configuration</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {['company_name', 'general_email', 'support_email', 'location_text', 'social_linkedin', 'social_github'].map(
-                (field) => (
+              {siteFields.map((field) => (
+                <div key={field.key} className={field.wide ? 'md:col-span-3' : ''}>
                   <KDRInput
-                    key={field}
-                    label={siteLabels[field] || field}
-                    value={effectiveSite[field] || ''}
+                    label={field.label}
+                    value={effectiveSite[field.key] || ''}
                     onChange={(e) =>
-                      setSiteForm((prev) => ({ ...(prev || effectiveSite), [field]: e.target.value }))
+                      setSiteForm((prev) => ({ ...(prev || effectiveSite), [field.key]: e.target.value }))
                     }
                   />
-                )
-              )}
+                </div>
+              ))}
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
               <PanelButton
@@ -254,14 +269,7 @@ export const SettingsSecurityPage: React.FC = () => {
                 onClick={async () => {
                   setSavingSite(true);
                   try {
-                    const cleanPayload = {
-                      company_name: effectiveSite.company_name || '',
-                      general_email: effectiveSite.general_email || '',
-                      support_email: effectiveSite.support_email || '',
-                      location_text: effectiveSite.location_text || '',
-                      social_linkedin: effectiveSite.social_linkedin || '',
-                      social_github: effectiveSite.social_github || '',
-                    };
+                    const cleanPayload = buildSitePayload();
                     await panelApi.patch('/site-settings/', { ...cleanPayload, draft_payload: cleanPayload });
                     qc.invalidateQueries({ queryKey: ['panel-site-settings'] });
                     setMsg('Site settings saved as draft.');
@@ -283,14 +291,7 @@ export const SettingsSecurityPage: React.FC = () => {
                   onClick={async () => {
                     setSavingSite(true);
                     try {
-                      const cleanPayload = {
-                        company_name: effectiveSite.company_name || '',
-                        general_email: effectiveSite.general_email || '',
-                        support_email: effectiveSite.support_email || '',
-                        location_text: effectiveSite.location_text || '',
-                        social_linkedin: effectiveSite.social_linkedin || '',
-                        social_github: effectiveSite.social_github || '',
-                      };
+                      const cleanPayload = buildSitePayload();
                       const pub = (await panelApi.post<Record<string, string>>('/site-settings/', cleanPayload)).data;
                       setSiteForm(pub);
                       qc.invalidateQueries({ queryKey: ['panel-site-settings'] });
@@ -469,7 +470,6 @@ export const UsersPage: React.FC = () => {
           description: selectedRole.description,
           capabilities: selectedRole.capabilities,
           data_scope: selectedRole.data_scope,
-          allowed_km_products: selectedRole.allowed_km_products,
         })
       ).data;
     },
@@ -494,7 +494,7 @@ export const UsersPage: React.FC = () => {
           name: newRoleForm.name,
           slug: newRoleForm.slug,
           description: newRoleForm.description,
-          capabilities: ['dashboard.view', 'km.view', 'mail.view'],
+          capabilities: ['dashboard.view'],
           data_scope: 'assigned',
         })
       ).data;
@@ -568,8 +568,8 @@ export const UsersPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
+      <div className="shrink-0 flex items-center justify-between border-b border-slate-200 pb-2.5">
         <div className="flex items-center gap-1.5 text-xs">
           <button
             type="button"
@@ -599,7 +599,7 @@ export const UsersPage: React.FC = () => {
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
       {subTab === 'members' && (
-        <div className="space-y-4">
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto space-y-4 pr-0.5">
           <PanelCard className="p-5 space-y-3">
             <span className="text-sm font-semibold text-slate-900 flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-[#0062E3]" /> Provision Team Member
@@ -646,7 +646,7 @@ export const UsersPage: React.FC = () => {
               </KDRSelect>
               <PanelButton
                 type="button"
-                size="sm"
+                size="md"
                 loading={createUser.isPending}
                 onClick={() => createUser.mutate()}
                 disabled={!newUser.username || !newUser.password}
@@ -832,13 +832,13 @@ export const UsersPage: React.FC = () => {
                         <span className="block text-[11px] font-semibold text-emerald-700 mb-1">
                           Explicit Extra Grants (Additions)
                         </span>
-                        <div className="max-h-36 overflow-y-auto bg-white p-2.5 rounded-md border border-slate-200 space-y-1">
+                        <div className="max-h-36 overflow-y-auto bg-white p-2.5 rounded-md border border-slate-200 space-y-1.5">
                           {(catalogData?.capabilities || []).map((c) => {
                             const checked = (editingMember.extra_capabilities || []).includes(c.key);
                             return (
-                              <label key={c.key} className="flex items-center gap-2 text-[11px] cursor-pointer">
-                                <input
-                                  type="checkbox"
+                              <div key={c.key} className="flex items-center gap-2 text-[11px]">
+                                <KDRCheckbox
+                                  size="sm"
                                   checked={checked}
                                   onChange={() => {
                                     const curr = editingMember.extra_capabilities || [];
@@ -847,10 +847,14 @@ export const UsersPage: React.FC = () => {
                                       extra_capabilities: checked ? curr.filter((x) => x !== c.key) : [...curr, c.key],
                                     });
                                   }}
+                                  label={
+                                    <span className="inline-flex items-center gap-1.5 font-normal">
+                                      <span className="font-mono text-[10px] text-slate-500">{c.key}</span>
+                                      <span>{c.action}</span>
+                                    </span>
+                                  }
                                 />
-                                <span className="font-mono text-[10px] text-slate-500">{c.key}</span>
-                                <span>{c.action}</span>
-                              </label>
+                              </div>
                             );
                           })}
                         </div>
@@ -859,13 +863,13 @@ export const UsersPage: React.FC = () => {
                         <span className="block text-[11px] font-semibold text-rose-700 mb-1">
                           Explicit Denies (Always Overrides Grants)
                         </span>
-                        <div className="max-h-36 overflow-y-auto bg-white p-2.5 rounded-md border border-slate-200 space-y-1">
+                        <div className="max-h-36 overflow-y-auto bg-white p-2.5 rounded-md border border-slate-200 space-y-1.5">
                           {(catalogData?.capabilities || []).map((c) => {
                             const checked = (editingMember.revoked_capabilities || []).includes(c.key);
                             return (
-                              <label key={c.key} className="flex items-center gap-2 text-[11px] cursor-pointer">
-                                <input
-                                  type="checkbox"
+                              <div key={c.key} className="flex items-center gap-2 text-[11px]">
+                                <KDRCheckbox
+                                  size="sm"
                                   checked={checked}
                                   onChange={() => {
                                     const curr = editingMember.revoked_capabilities || [];
@@ -874,10 +878,14 @@ export const UsersPage: React.FC = () => {
                                       revoked_capabilities: checked ? curr.filter((x) => x !== c.key) : [...curr, c.key],
                                     });
                                   }}
+                                  label={
+                                    <span className="inline-flex items-center gap-1.5 font-normal">
+                                      <span className="font-mono text-[10px] text-rose-600">{c.key}</span>
+                                      <span>{c.action}</span>
+                                    </span>
+                                  }
                                 />
-                                <span className="font-mono text-[10px] text-rose-600">{c.key}</span>
-                                <span>{c.action}</span>
-                              </label>
+                              </div>
                             );
                           })}
                         </div>
@@ -946,9 +954,9 @@ export const UsersPage: React.FC = () => {
       )}
 
       {subTab === 'roles' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <PanelCard className="lg:col-span-4 xl:col-span-3 overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
+          <PanelCard className="lg:col-span-4 xl:col-span-3 lg:h-full lg:min-h-0 flex flex-col overflow-hidden">
+            <div className="shrink-0 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-900">Roles</span>
               {can('roles.manage') && (
                 <PanelButton
@@ -995,7 +1003,7 @@ export const UsersPage: React.FC = () => {
                 </div>
               </div>
             )}
-            <div className="divide-y divide-slate-100">
+            <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
               {roles.map((r) => (
                 <button
                   key={r.id}
@@ -1017,7 +1025,7 @@ export const UsersPage: React.FC = () => {
             </div>
           </PanelCard>
 
-          <PanelCard className="lg:col-span-8 xl:col-span-9 p-5 space-y-4">
+          <PanelCard className="lg:col-span-8 xl:col-span-9 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-4">
             {!selectedRole ? (
               <EmptyState
                 icon={<Shield className="w-5 h-5" />}
@@ -1100,38 +1108,6 @@ export const UsersPage: React.FC = () => {
                       </option>
                     ))}
                   </KDRSelect>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                      Restricted Product Scope
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {PRODUCT_OPTIONS.map((p) => {
-                        const checked = (selectedRole.allowed_km_products || []).includes(p.slug);
-                        return (
-                          <button
-                            key={p.slug}
-                            type="button"
-                            onClick={() => {
-                              const curr = selectedRole.allowed_km_products || [];
-                              setSelectedRole({
-                                ...selectedRole,
-                                allowed_km_products: checked
-                                  ? curr.filter((x) => x !== p.slug)
-                                  : [...curr, p.slug],
-                              });
-                            }}
-                            className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors ${
-                              checked
-                                ? 'bg-[#0062E3] text-white border-[#0062E3]'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                            }`}
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -1144,9 +1120,21 @@ export const UsersPage: React.FC = () => {
                         {items.map((cap) => {
                           const enabled = selectedRole.capabilities.includes(cap.key);
                           return (
-                            <label
+                            <div
                               key={cap.key}
-                              className="bg-white px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-blue-50/40 text-xs"
+                              onClick={() => {
+                                if (selectedRole.slug === 'super_admin') return;
+                                const curr = selectedRole.capabilities || [];
+                                setSelectedRole({
+                                  ...selectedRole,
+                                  capabilities: enabled ? curr.filter((x) => x !== cap.key) : [...curr, cap.key],
+                                });
+                              }}
+                              className={`bg-white px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs ${
+                                selectedRole.slug === 'super_admin'
+                                  ? 'cursor-default'
+                                  : 'cursor-pointer hover:bg-blue-50/40'
+                              }`}
                             >
                               <div>
                                 <div className="font-medium text-slate-800">
@@ -1154,10 +1142,11 @@ export const UsersPage: React.FC = () => {
                                 </div>
                                 <div className="font-mono text-[10px] text-slate-400">{cap.key}</div>
                               </div>
-                              <input
-                                type="checkbox"
+                              <KDRCheckbox
                                 checked={enabled}
                                 disabled={selectedRole.slug === 'super_admin'}
+                                aria-label={`Toggle ${cap.key}`}
+                                onClick={(e) => e.stopPropagation()}
                                 onChange={() => {
                                   const curr = selectedRole.capabilities || [];
                                   setSelectedRole({
@@ -1165,9 +1154,8 @@ export const UsersPage: React.FC = () => {
                                     capabilities: enabled ? curr.filter((x) => x !== cap.key) : [...curr, cap.key],
                                   });
                                 }}
-                                className="rounded border-slate-300 text-[#0062E3] focus:ring-[#0062E3]"
                               />
-                            </label>
+                            </div>
                           );
                         })}
                       </div>
@@ -1271,17 +1259,18 @@ export const AuditLogsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4">
-      <PanelCard className="p-4 flex flex-wrap gap-3 items-center">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3">
+      <PanelCard className="shrink-0 p-3.5 flex flex-wrap gap-3 items-center">
         <div className="flex-1 min-w-[220px]">
           <KDRInput
+            uiSize="sm"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search actor or summary..."
           />
         </div>
         <div className="w-52">
-          <KDRSelect value={action} onChange={(e) => setAction(e.target.value)}>
+          <KDRSelect uiSize="sm" value={action} onChange={(e) => setAction(e.target.value)}>
             <option value="">All Events</option>
             <option value="login_success">Login Success</option>
             <option value="login_failed">Login Failed</option>
@@ -1293,14 +1282,16 @@ export const AuditLogsPage: React.FC = () => {
         </div>
       </PanelCard>
 
-      <PanelCard className="overflow-hidden">
-        <DataTable
-          data={logs}
-          columns={columns}
-          isLoading={isLoading}
-          emptyTitle="No audit entries found"
-          emptyDescription="No administrative events matched your search filter."
-        />
+      <PanelCard className="lg:flex-1 lg:min-h-0 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <DataTable
+            data={logs}
+            columns={columns}
+            isLoading={isLoading}
+            emptyTitle="No audit entries found"
+            emptyDescription="No administrative events matched your search filter."
+          />
+        </div>
       </PanelCard>
     </div>
   );

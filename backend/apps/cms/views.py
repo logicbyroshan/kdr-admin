@@ -1,7 +1,9 @@
+from datetime import timedelta
 import csv
 from django.contrib.contenttypes.models import ContentType
 from django.db import models as dj_models
 from django.db.models import Avg, Count, Q
+from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -21,13 +23,14 @@ from apps.portfolio.models import PortfolioProject
 from apps.pricing.models import PricingPlan
 from apps.products.models import Product, ProductFeature, ProductScreenshot
 from apps.services.models import Service, ServiceBenefit
+from apps.testimonials.models import Testimonial
+from apps.tools.models import Tool
 
 from .models import (
     BlogArticle,
     BlogCategory,
     ContentRevision,
     ConversionWidget,
-    EmailTemplate,
     HomepageSection,
     MediaAsset,
     NavigationItem,
@@ -40,7 +43,6 @@ from .serializers import (
     BlogCategorySerializer,
     ContentRevisionSerializer,
     ConversionWidgetSerializer,
-    EmailTemplateSerializer,
     HomepageSectionSerializer,
     MediaAssetSerializer,
     NavigationItemSerializer,
@@ -56,6 +58,8 @@ from .serializers import (
     PanelServiceSerializer,
     PanelSiteSettingsSerializer,
     PanelStatisticSerializer,
+    PanelTestimonialSerializer,
+    PanelToolSerializer,
     PanelTrustedClientSerializer,
     SEOConfigurationSerializer,
 )
@@ -305,6 +309,9 @@ class PublicPreviewResolveView(APIView):
         elif pt.resource_type == 'service':
             obj = get_object_or_404(Service, pk=pt.object_id)
             payload = {'resource_type': 'service', 'slug': obj.slug, 'draft': obj.draft_payload or {}}
+        elif pt.resource_type == 'tool':
+            obj = get_object_or_404(Tool, pk=pt.object_id)
+            payload = {'resource_type': 'tool', 'slug': obj.slug, 'draft': obj.draft_payload or {}}
         else:
             res = Response({'detail': 'Unknown preview resource type.'}, status=status.HTTP_404_NOT_FOUND)
             res['X-Robots-Tag'] = 'noindex, nofollow'
@@ -336,6 +343,7 @@ class PanelDashboardView(APIView):
             recent_leads = PanelLeadSerializer(Enquiry.objects.all()[:6], many=True).data
 
         if user_has_capability(user, 'marketing.view') or user_has_capability(user, 'leads.view'):
+            total_enquiries = Enquiry.objects.count()
             top_sources = list(
                 Enquiry.objects.values('source_page')
                 .annotate(total=Count('id'), avg_score=Avg('engagement_score'))
@@ -344,10 +352,57 @@ class PanelDashboardView(APIView):
             by_interest = list(
                 Enquiry.objects.values('enquiry_type').annotate(total=Count('id')).order_by('-total')[:8]
             )
+            by_utm_source = list(
+                Enquiry.objects.values('utm_source')
+                .annotate(total=Count('id'), avg_score=Avg('engagement_score'))
+                .order_by('-total')[:8]
+            )
+            by_contact_method = list(
+                Enquiry.objects.values('preferred_contact_method')
+                .annotate(total=Count('id'))
+                .order_by('-total')
+            )
+            avg_eng = Enquiry.objects.aggregate(avg=Avg('engagement_score')).get('avg') or 0
+            converted_count = Enquiry.objects.filter(status='converted').count()
+            qualified_count = Enquiry.objects.filter(
+                status__in=['qualified', 'proposal_sent', 'converted']
+            ).count()
+            today_date = timezone.now().date()
+            start_date = today_date - timedelta(days=13)
+            trend_rows = {
+                row['day']: row['total']
+                for row in Enquiry.objects.filter(created_at__date__gte=start_date)
+                .annotate(day=TruncDate('created_at'))
+                .values('day')
+                .annotate(total=Count('id'))
+            }
+            daily_trend = []
+            for offset in range(14):
+                d = start_date + timedelta(days=offset)
+                daily_trend.append({
+                    'date': d.isoformat(),
+                    'label': d.strftime('%b %d'),
+                    'total': trend_rows.get(d, 0),
+                })
+
             attribution_summary = {
                 'top_source_pages': top_sources,
                 'by_interest': by_interest,
-                'total_enquiries': Enquiry.objects.count(),
+                'by_utm_source': [
+                    {
+                        'utm_source': row['utm_source'] or 'direct',
+                        'total': row['total'],
+                        'avg_score': round(float(row['avg_score'] or 0), 1),
+                    }
+                    for row in by_utm_source
+                ],
+                'by_contact_method': by_contact_method,
+                'daily_trend': daily_trend,
+                'total_enquiries': total_enquiries,
+                'avg_engagement_score': round(float(avg_eng), 1),
+                'converted_count': converted_count,
+                'qualified_count': qualified_count,
+                'conversion_rate': round((converted_count / total_enquiries) * 100, 1) if total_enquiries else 0.0,
             }
 
         recent_audit = []
@@ -363,6 +418,8 @@ class PanelDashboardView(APIView):
                 'counts': {
                     'products_published': Product.objects.filter(is_published=True).count(),
                     'products_total': Product.objects.count(),
+                    'tools_published': Tool.objects.filter(is_published=True).count(),
+                    'tools_total': Tool.objects.count(),
                     'services_active': Service.objects.filter(is_active=True).count(),
                     'pages_published': Page.objects.filter(status='published').count(),
                     'pages_draft': Page.objects.filter(status='draft').count(),
@@ -370,6 +427,8 @@ class PanelDashboardView(APIView):
                     'articles_draft': BlogArticle.objects.filter(status='draft').count(),
                     'homepage_published': HomepageSection.objects.filter(status='published', is_visible=True).count(),
                     'media_assets': MediaAsset.objects.count(),
+                    'testimonials_published': Testimonial.objects.filter(is_published=True).count(),
+                    'pricing_plans': PricingPlan.objects.filter(is_published=True).count(),
                     'seo_configs': SEOConfiguration.objects.count(),
                     'conversion_widgets': ConversionWidget.objects.filter(is_active=True).count(),
                     'enquiries_new': lead_stats.get('new', 0),
@@ -770,6 +829,83 @@ class PanelServiceViewSet(RevisionMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(obj).data)
 
 
+class PanelToolViewSet(RevisionMixin, viewsets.ModelViewSet):
+    permission_classes = [IsPanelUser, HasPanelCapability]
+    capability_by_method = {
+        'GET': 'cms.view',
+        'POST': 'cms.edit',
+        'PUT': 'cms.edit',
+        'PATCH': 'cms.edit',
+        'DELETE': 'cms.delete',
+    }
+    resource_type_key = 'tool'
+    serializer_class = PanelToolSerializer
+    queryset = Tool.objects.all().order_by('display_order', 'id')
+
+    def perform_create(self, serializer):
+        obj = serializer.save()
+        self._record_revision(obj, build_revision_snapshot(obj), 'created', self.request.user, 'Tool created')
+        record_audit_log(
+            request=self.request,
+            action='create',
+            resource_type='tool',
+            resource_id=obj.slug,
+            summary=f'Created tool "{obj.name}"',
+        )
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        self._record_revision(obj, build_revision_snapshot(obj), 'updated', self.request.user, 'Tool updated')
+        record_audit_log(
+            request=self.request,
+            action='update',
+            resource_type='tool',
+            resource_id=obj.slug,
+            summary=f'Updated tool "{obj.name}"',
+        )
+
+    def perform_destroy(self, instance):
+        name = instance.name
+        slug = instance.slug
+        instance.delete()
+        record_audit_log(
+            request=self.request,
+            action='delete',
+            resource_type='tool',
+            resource_id=slug,
+            summary=f'Deleted tool "{name}"',
+        )
+
+    @action(detail=True, methods=['post'])
+    def publish(self, request, pk=None):
+        if not user_has_capability(request.user, 'cms.publish'):
+            return Response({'detail': 'Publish permission required.'}, status=status.HTTP_403_FORBIDDEN)
+        obj = self.get_object()
+        draft = obj.draft_payload or {}
+        for field in (
+            'name', 'role', 'tagline', 'badge', 'status', 'accent_color', 'logo_url',
+            'starting_price', 'platform', 'audience', 'short_description', 'long_description',
+            'license_name', 'license_price', 'license_price_display', 'license_billing_period',
+            'license_tagline', 'license_features', 'stats', 'workflow_headline',
+            'workflow_subheadline', 'workflow_steps', 'key_highlights', 'features',
+            'system_requirements', 'faqs', 'display_order',
+        ):
+            if field in draft:
+                setattr(obj, field, draft[field])
+        obj.is_published = True
+        obj.draft_payload = None
+        obj.save()
+        self._record_revision(obj, build_revision_snapshot(obj), 'published', request.user, 'Published tool draft')
+        record_audit_log(
+            request=request,
+            action='publish',
+            resource_type='tool',
+            resource_id=obj.slug,
+            summary=f'Published tool "{obj.name}"',
+        )
+        return Response(self.get_serializer(obj).data)
+
+
 class PanelServiceBenefitViewSet(viewsets.ModelViewSet):
     permission_classes = [IsPanelUser, HasPanelCapability]
     capability_by_method = {
@@ -793,7 +929,7 @@ class PanelPricingViewSet(viewsets.ModelViewSet):
         'DELETE': 'cms.delete',
     }
     serializer_class = PanelPricingPlanSerializer
-    queryset = PricingPlan.objects.select_related('product').order_by('display_order', 'id')
+    queryset = PricingPlan.objects.select_related('product', 'tool').order_by('display_order', 'id')
 
     def perform_create(self, serializer):
         obj = serializer.save()
@@ -860,6 +996,51 @@ class PanelTrustedClientViewSet(viewsets.ModelViewSet):
     }
     serializer_class = PanelTrustedClientSerializer
     queryset = TrustedClient.objects.all().order_by('display_order', 'id')
+
+
+class PanelTestimonialViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsPanelUser, HasPanelCapability]
+    capability_by_method = {
+        'GET': 'cms.view',
+        'POST': 'cms.edit',
+        'PUT': 'cms.edit',
+        'PATCH': 'cms.edit',
+        'DELETE': 'cms.delete',
+    }
+    serializer_class = PanelTestimonialSerializer
+    queryset = Testimonial.objects.select_related('related_product').order_by('display_order', '-created_at')
+
+    def perform_create(self, serializer):
+        obj = serializer.save()
+        record_audit_log(
+            request=self.request,
+            action='create',
+            resource_type='testimonial',
+            resource_id=obj.id,
+            summary=f'Created testimonial by "{obj.customer_name}"',
+        )
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        record_audit_log(
+            request=self.request,
+            action='update',
+            resource_type='testimonial',
+            resource_id=obj.id,
+            summary=f'Updated testimonial by "{obj.customer_name}"',
+        )
+
+    def perform_destroy(self, instance):
+        name = instance.customer_name
+        tid = instance.id
+        instance.delete()
+        record_audit_log(
+            request=self.request,
+            action='delete',
+            resource_type='testimonial',
+            resource_id=tid,
+            summary=f'Deleted testimonial by "{name}"',
+        )
 
 
 class PanelSiteSettingsView(APIView):
@@ -1305,54 +1486,6 @@ class PanelLeadViewSet(viewsets.ModelViewSet):
         return response
 
 
-class PanelEmailTemplateViewSet(viewsets.ModelViewSet):
-    """Allows Content Managers, Mail Admins, Marketing Managers, and Super Admins to manage email templates."""
-
-    queryset = EmailTemplate.objects.all().order_by('name', 'id')
-    serializer_class = EmailTemplateSerializer
-    permission_classes = [IsPanelUser, HasPanelCapability]
-    capability_by_method = {
-        'GET': ['mail.templates.view', 'mail.view', 'cms.view'],
-        'POST': ['mail.templates.edit', 'mail.manage', 'cms.edit'],
-        'PUT': ['mail.templates.edit', 'mail.manage', 'cms.edit'],
-        'PATCH': ['mail.templates.edit', 'mail.manage', 'cms.edit'],
-        'DELETE': ['mail.templates.edit', 'mail.manage', 'cms.delete'],
-    }
-
-    def perform_create(self, serializer):
-        obj = serializer.save()
-        record_audit_log(
-            request=self.request,
-            action='create',
-            resource_type='email_template',
-            resource_id=obj.id,
-            summary=f'Created email template "{obj.name}" ({obj.template_key})',
-        )
-
-    def perform_update(self, serializer):
-        obj = serializer.save()
-        record_audit_log(
-            request=self.request,
-            action='update',
-            resource_type='email_template',
-            resource_id=obj.id,
-            summary=f'Updated email template "{obj.name}" ({obj.template_key})',
-        )
-
-    def perform_destroy(self, instance):
-        name = instance.name
-        key = instance.template_key
-        tid = instance.id
-        instance.delete()
-        record_audit_log(
-            request=self.request,
-            action='delete',
-            resource_type='email_template',
-            resource_id=tid,
-            summary=f'Deleted email template "{name}" ({key})',
-        )
-
-
 def _canonical_route(path_str: str) -> str:
     clean = '/' + (path_str or '').strip().lstrip('/')
     if clean != '/' and not clean.endswith('/'):
@@ -1376,12 +1509,20 @@ class PublicSitemapXmlView(APIView):
 
         urls = [
             {'loc': f'{base}/', 'lastmod': today_str, 'priority': '1.0', 'changefreq': 'weekly'},
+            {'loc': f'{base}/about/', 'lastmod': today_str, 'priority': '0.80', 'changefreq': 'monthly'},
+            {'loc': f'{base}/careers/', 'lastmod': today_str, 'priority': '0.70', 'changefreq': 'monthly'},
             {'loc': f'{base}/products/', 'lastmod': today_str, 'priority': '0.95', 'changefreq': 'weekly'},
+            {'loc': f'{base}/products/cardflow/plans/starter/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
+            {'loc': f'{base}/products/cardflow/plans/growth/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
+            {'loc': f'{base}/products/cardflow/plans/pro/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
             {'loc': f'{base}/services/', 'lastmod': today_str, 'priority': '0.95', 'changefreq': 'weekly'},
+            {'loc': f'{base}/tools/', 'lastmod': today_str, 'priority': '0.90', 'changefreq': 'weekly'},
             {'loc': f'{base}/blog/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'weekly'},
             {'loc': f'{base}/portfolio/', 'lastmod': today_str, 'priority': '0.80', 'changefreq': 'monthly'},
             {'loc': f'{base}/privacy/', 'lastmod': today_str, 'priority': '0.40', 'changefreq': 'yearly'},
             {'loc': f'{base}/terms/', 'lastmod': today_str, 'priority': '0.40', 'changefreq': 'yearly'},
+            {'loc': f'{base}/cookies/', 'lastmod': today_str, 'priority': '0.35', 'changefreq': 'yearly'},
+            {'loc': f'{base}/refund-policy/', 'lastmod': today_str, 'priority': '0.35', 'changefreq': 'yearly'},
         ]
 
         for p in Product.objects.filter(is_published=True).order_by('display_order', 'id'):
@@ -1396,6 +1537,14 @@ class PublicSitemapXmlView(APIView):
             urls.append({
                 'loc': f'{base}{_canonical_route(f"/services/{s.slug}")}',
                 'lastmod': today_str,
+                'priority': '0.85',
+                'changefreq': 'monthly',
+            })
+
+        for t in Tool.objects.filter(is_published=True).order_by('display_order', 'id'):
+            urls.append({
+                'loc': f'{base}{_canonical_route(f"/tools/{t.slug}")}',
+                'lastmod': t.updated_at.strftime('%Y-%m-%d'),
                 'priority': '0.85',
                 'changefreq': 'monthly',
             })

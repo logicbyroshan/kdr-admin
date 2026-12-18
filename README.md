@@ -1,56 +1,109 @@
-# KDR Admin (`admin.kdrsoftwares.in`) + Django Backend API
+# KDR Base (`admin.kdrsoftwares.in`)
 
-Standalone administrative control-plane UI and Django + DRF backend repository for **KDR Softwares**.
+Standalone administrative control-plane UI and Django 5 + DRF backend API for **KDR Softwares** (CMS, Pages, Products, Tools, Services, Pricing, SEO, Enquiries & Leads, Analytics, RBAC, and Audit Logs).
 
-> **Admin URL:** [https://admin.kdrsoftwares.in](https://admin.kdrsoftwares.in) *(backwards-compatible with `panel.kdrsoftwares.in`)*  
-> **This Repository:** `https://github.com/logicbyroshan/kdr-admin.git` (`main`)  
-> **Companion Public Website Repository:** `KDR Landing` — `https://github.com/logicbyroshan/kdr-softwares.git` (`https://kdrsoftwares.in`)
+> **Production Domain:** `https://admin.kdrsoftwares.in` *(API also serves `api.kdrsoftwares.in`)*  
+> **Default Docker / Local Ports:** Frontend `5189` · Backend `8000`  
+> **Auth & Isolation:** Session + CSRF cookies (`HttpOnly`, `SameSite=Lax`), optional TOTP MFA, RBAC roles, `noindex` headers, and fail-closed `SECRET_KEY` when `DJANGO_DEBUG=False`.
 
 ---
 
-## Companion Architecture (`KDR Admin` ↔ `KDR Landing`)
+## KDR 4-Project Ecosystem
 
-`KDR Admin` owns the Django backend (`backend/`), database, authentication, CMS, Knowledge Management, and Mail systems, while **`KDR Landing`** is hosted and developed in its own separate repository (`logicbyroshan/kdr-softwares.git`):
+The KDR platform consists of **four independently deployable projects** (Mail and KM/CRM have been cleanly separated into **`KDR Mail`** and **`KDR Crust`**):
 
-| Boundary | Details |
-| :--- | :--- |
-| **Public API Served to `KDR Landing`** | Exposes unauthenticated read endpoints (`/api/v1/health/`, `/api/v1/site-settings/`, `/api/v1/products/`, `/api/v1/services/`, `/api/v1/statistics/`, `/api/v1/trusted-clients/`, `/api/v1/portfolio/`, `/api/v1/testimonials/`, `/api/v1/faqs/`, `/api/v1/pricing/`, `/api/v1/cms/*`, `/sitemap.xml`, `/media/*`) and throttled `POST /api/v1/enquiries/`. |
-| **Admin Control-Plane Isolation** | All `/api/v1/panel/*` endpoints require authenticated RBAC session + CSRF + optional TOTP MFA. Anonymous/public callers from `KDR Landing` are blocked (`401`/`403`). Admin UI enforces `noindex, nofollow, noarchive` and `X-Frame-Options: DENY`. |
-| **CORS & CSRF Configuration** | [backend/kdr_backend/settings.py](./backend/kdr_backend/settings.py) enforces `CORS_ALLOW_ALL_ORIGINS = False` with explicit origin allowlists (`http://localhost:5188`, `http://localhost:5189`, `https://kdrsoftwares.in`, `https://www.kdrsoftwares.in`, `https://admin.kdrsoftwares.in`, `https://panel.kdrsoftwares.in`). |
-| **CMS & Lead Workflow** | Pages, SEO configs, products, services, and blog articles published in **`KDR Admin`** serve live to **`KDR Landing`**; customer enquiries submitted on **`KDR Landing`** create CRM leads & acknowledgements inside **`KDR Admin`**. |
+| Project | Role | Production Domain | Local / Docker Ports | Database |
+| :--- | :--- | :--- | :--- | :--- |
+| **`KDR Home`** | Public corporate website & SEO/AEO static SPA (consumes `KDR Base` public API) | `kdrsoftwares.in` | Frontend `5188` | None (stateless) |
+| **`KDR Base`** *(this repo)* | Core CMS Admin Control Plane, Products/Pricing, Enquiries & Analytics | `admin.kdrsoftwares.in` / `api.kdrsoftwares.in` | UI `5189` · API `8000` | PostgreSQL 16 (`kdr_db`) / SQLite |
+| **`KDR Mail`** | Standalone multi-mailbox Webmail, Templates, Signatures & Campaigns | `mail.kdrsoftwares.in` | UI `5190` · API `8001` | PostgreSQL 16 (`kdr_mail_db`) / SQLite |
+| **`KDR Crust`** | Standalone KM-powered CRM, Contacts, Companies, Pipeline, Meetings & Calling Desk | `crust.kdrsoftwares.in` | UI `5191` · API `8002` | PostgreSQL 16 (`kdr_crust_db`) / SQLite |
 
-See [`documentation/ARCHITECTURE.md`](./documentation/ARCHITECTURE.md), [`documentation/DEPLOYMENT.md`](./documentation/DEPLOYMENT.md), and [`documentation/MIGRATION_CHECKLIST.md`](./documentation/MIGRATION_CHECKLIST.md) for full details.
+### Current vs. Future Cross-Project Connections
+
+- **Active today (`KDR Base` → `KDR Home`):** `KDR Base` serves public read-only endpoints (`/api/v1/health/`, `/api/v1/site-settings/`, `/api/v1/products/`, `/api/v1/tools/`, `/api/v1/services/`, `/api/v1/pricing/`, `/api/v1/cms/*`, `/sitemap.xml`, `/media/*`) and rate-limited `POST /api/v1/enquiries/` for `KDR Home`.
+- **Future cross-project hooks:** Optional ecosystem URL settings (`KDR_HOME_URL`, `KDR_MAIL_URL`, `KDR_MAIL_API_URL`, `KDR_CRUST_URL`, `KDR_CRUST_API_URL`) are wired in `backend/kdr_backend/settings.py`, `docker-compose.yml`, and `.env.example` so `KDR Base` can remain 100% standalone today while ready to sync leads into `KDR Crust` or trigger notifications via `KDR Mail` later.
 
 ---
 
 ## Project Layout
 
-- `src/` & `public/` — Admin SPA (CMS, products, leads, KM intelligence, enterprise mail client, RBAC)
-- `scripts/verify-admin.mjs` — Dist artifact, `noindex`, and decoupling check
-- `backend/` — Django 5 + DRF API, migrations, media storage, and 45-test regression suite
-- `deploy/` — Hardened Ubuntu VPS release receiver & 104-check security suite
-- `infrastructure/` — Production Nginx (`kdr-admin.conf`), Docker, and deployment references
-- `documentation/` — Architecture, standalone deployment, and migration reference
-- `.github/workflows/ci.yml` — Backend (`backend-ci`), Admin (`admin-ci`), and Receiver (`receiver-ci`) pipelines
-- `.agents/` — Workspace GRAVITAS discipline & hooks
+- `src/` — React 19 + TypeScript + Tailwind CSS admin UI (Dashboard, Pages, Products, Tools, Services, Navigation, SEO, Enquiries, Popups, Pricing, Analytics, Settings, Users, Audit Logs)
+- `backend/` — Django 5 + DRF API (`kdr_backend/`), modular apps under `apps/`, `Dockerfile`, `docker-entrypoint.sh`, `requirements.txt`
+- `scripts/verify-admin.mjs` — Dist verification, `noindex`, and isolation check
+- `Dockerfile`, `nginx.conf.template`, `docker-compose.yml` — Full standalone 3-container production stack (`db`, `backend`, `kdr-admin`)
+- `deploy/`, `documentation/`, `infrastructure/` — Release scripts, architecture docs, and Nginx site templates
 
-## Quick Start
+---
 
-```powershell
-# 1. Start Django backend API (http://127.0.0.1:8000) — serves both KDR Admin and KDR Landing
-cd backend
-.\venv\Scripts\python.exe manage.py migrate
-.\venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+## Database & Migrations
 
-# 2. Start KDR Admin UI (http://localhost:5189)
-cd ..
-npm install
-npm run dev
+- **Local dev:** Uses SQLite (`backend/db.sqlite3`) by default when `DATABASE_URL` and `POSTGRES_*` are unset.
+- **Docker production:** Uses `postgres:16-alpine` (`kdr-postgres`, persistent volume `kdr_postgres_data`) plus persistent `/app/media` (`kdr_backend_media`) and `/app/staticfiles` (`kdr_backend_static`).
+- **On container boot (`backend/docker-entrypoint.sh`):**
+  1. Runs `python manage.py migrate --noinput`
+  2. Runs `python manage.py collectstatic --noinput`
+  3. Bootstraps super-admin via `bootstrap_admin` when `ADMIN_PASSWORD` is provided and either the user does not exist yet or `BOOTSTRAP_ADMIN_ON_START=true`
+  4. Seeds initial CMS data (`seed_cms_defaults`) automatically when `AUTO_SEED_DEFAULTS=true` and zero products exist
+  5. Starts `gunicorn kdr_backend.wsgi:application`
+
+---
+
+## Environment Variables (`.env.example`)
+
+| Variable | Required | Default / Example | Purpose |
+| :--- | :--- | :--- | :--- |
+| `DJANGO_SECRET_KEY` | Yes (prod) | `openssl rand -hex 32` | Django cryptographic key (`DJANGO_DEBUG=False` requires non-placeholder key) |
+| `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | Yes (Docker) | `kdr_db` / `kdr_user` | PostgreSQL database credentials |
+| `FRONTEND_PORT` / `BACKEND_PORT` | No | `5189` / `8000` | Exposed host ports |
+| `DJANGO_DEBUG` | No | `False` | Keep `False` in production |
+| `DJANGO_SECURE_SSL_REDIRECT` | No | `True` | Set `False` only for plain `http://localhost` Docker testing |
+| `DJANGO_ALLOWED_HOSTS` | No | includes `localhost,backend,admin.kdrsoftwares.in,...` | Allowed HTTP `Host` headers |
+| `PANEL_PUBLIC_URL` | No | `https://admin.kdrsoftwares.in` | Public origin URL of `KDR Base` |
+| `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First boot | `kdr_admin` / `contact@kdrsoftwares.in` | Auto-created initial Super Admin (min 10 chars) |
+| `AUTO_SEED_DEFAULTS` | No | `true` | Seed CMS defaults on empty DB |
+| `KDR_HOME_URL`, `KDR_MAIL_*`, `KDR_CRUST_*` | No | `https://...` / `127.0.0.1:8001/8002` | Optional sibling ecosystem URLs for future integration |
+
+---
+
+## Standalone Docker Deployment
+
+```bash
+cp .env.example .env
+# Edit .env with strong DJANGO_SECRET_KEY, POSTGRES_PASSWORD, and ADMIN_PASSWORD
+docker compose up -d --build
 ```
 
-## Verification & Containers
+Verify health:
 
-```powershell
-npm run lint && npm run build && npm run test
-docker compose up --build -d
+```bash
+curl http://127.0.0.1:8000/api/v1/health/   # {"status":"ok","service":"kdr-base"}
+curl http://127.0.0.1:5189/healthz          # Nginx frontend health
+```
+
+> **Plain `http://localhost` test note:** Set `DJANGO_SECURE_SSL_REDIRECT=False` in `.env` if testing Docker locally without an HTTPS terminator in front; restore `True` behind production TLS.
+
+---
+
+## Local Development & Verification
+
+```bash
+# Backend (port 8000)
+cd backend
+python -m venv venv
+# Activate venv, then:
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py seed_cms_defaults
+python manage.py check --deploy
+python manage.py test
+python manage.py runserver 127.0.0.1:8000
+
+# Frontend (port 5189)
+cd ..
+npm install
+npm run lint
+npm run build
+npm run test
+npm run dev
 ```

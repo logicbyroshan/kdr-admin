@@ -2,16 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  BarChart3,
   Bell,
-  BookMarked,
   ExternalLink,
   FileText,
   FolderKanban,
   Globe,
-  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
-  Mail,
   Menu,
   MousePointerClick,
   Package,
@@ -42,6 +40,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Overview',
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, cap: 'dashboard.view' },
+      { to: '/analytics', label: 'Analytics', icon: BarChart3, cap: 'dashboard.view' },
     ],
   },
   {
@@ -55,19 +54,11 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Growth & Assets',
+    label: 'Growth & Leads',
     items: [
-      { to: '/media', label: 'Media Library', icon: ImageIcon, cap: 'media.view' },
       { to: '/seo', label: 'SEO Management', icon: Globe, cap: 'seo.view' },
       { to: '/leads', label: 'Enquiries & Leads', icon: Activity, cap: 'leads.view' },
       { to: '/conversion', label: 'Popups & CTAs', icon: MousePointerClick, cap: 'marketing.view' },
-    ],
-  },
-  {
-    label: 'Operations & Foundation',
-    items: [
-      { to: '/mail', label: 'KDR Mail', icon: Mail, cap: 'mail.view' },
-      { to: '/km', label: 'Knowledge Hub (KM)', icon: BookMarked, cap: 'km.view' },
     ],
   },
   {
@@ -91,13 +82,9 @@ const ROUTE_TITLES: Record<string, string> = {
   '/pricing': 'Products',
   '/navigation': 'Navigation',
   '/blog': 'Pages',
-  '/media': 'Media Library',
   '/seo': 'SEO Management',
   '/leads': 'Enquiries & Leads',
   '/conversion': 'Popups & CTAs',
-  '/campaigns': 'KDR Mail',
-  '/mail': 'KDR Mail',
-  '/km': 'Knowledge Hub (KM)',
   '/settings': 'Settings',
   '/users': 'User Management',
   '/audit-logs': 'Audit Logs',
@@ -270,7 +257,7 @@ export const AdminShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F4F6F9] text-slate-900">
+    <div className="min-h-screen lg:flex-1 lg:h-full lg:min-h-0 lg:overflow-hidden flex bg-[#F4F6F9] text-slate-900">
       {/* Slide-over Sidebar on Tablet (< lg) */}
       {tabletMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -287,7 +274,7 @@ export const AdminShell: React.FC = () => {
 
       {/* Persistent Sidebar on Desktop (>= lg) */}
       <aside
-        className={`hidden lg:flex shrink-0 bg-[#0B0F19] border-r border-slate-800/90 flex-col transition-all duration-150 sticky top-0 h-screen print:hidden ${
+        className={`hidden lg:flex shrink-0 bg-[#0B0F19] border-r border-slate-800/90 flex-col transition-all duration-150 h-full overflow-hidden print:hidden ${
           collapsed ? 'w-[58px]' : 'w-[216px]'
         }`}
       >
@@ -295,9 +282,9 @@ export const AdminShell: React.FC = () => {
       </aside>
 
       {/* Main Fluid Content Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col lg:h-full lg:overflow-hidden">
         {/* Compact Top Header Bar */}
-        <header className="h-14 bg-white border-b border-slate-200/90 px-4 sm:px-5 lg:px-6 flex items-center justify-between gap-3 sticky top-0 z-30 print:hidden">
+        <header className="h-14 shrink-0 bg-white border-b border-slate-200/90 px-4 sm:px-5 lg:px-6 flex items-center justify-between gap-3 z-30 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -394,7 +381,7 @@ export const AdminShell: React.FC = () => {
         </header>
 
         {/* Full-Width Responsive Main Workspace */}
-        <main className="flex-1 w-full p-4 sm:p-5 lg:p-6">
+        <main className="flex-1 min-h-0 w-full overflow-y-auto p-4 sm:p-5 lg:p-6 flex flex-col">
           <Outlet />
         </main>
       </div>

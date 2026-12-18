@@ -14,7 +14,7 @@ class PortfolioProject(models.Model):
     detailed_description = models.TextField(help_text="Detailed architecture, challenges solved, and operational outcome")
     technologies = models.CharField(max_length=255, help_text="Comma-separated technologies (e.g. React, Django, PostgreSQL, Android, Tailwind CSS)")
     cover_image = models.ImageField(upload_to='portfolio/covers/', blank=True, null=True)
-    project_url = models.URLField(blank=True, help_text="Live URL or dedicated link")
+    project_url = models.CharField(max_length=255, blank=True, help_text="Internal route or live URL")
     is_featured = models.BooleanField(default=True)
     display_order = models.PositiveIntegerField(default=0)
     published_status = models.BooleanField(default=True)

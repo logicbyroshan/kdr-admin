@@ -21,6 +21,8 @@ interface NavItem {
 const LOCATIONS = [
   ['header', 'Header Primary Navigation'],
   ['header_products', 'Header Products Dropdown'],
+  ['header_services', 'Header Services Dropdown'],
+  ['header_tools', 'Header Tools Dropdown'],
   ['footer_products', 'Footer — Products'],
   ['footer_services', 'Footer — Services'],
   ['footer_tools', 'Footer — Tools'],
@@ -111,11 +113,11 @@ export const NavigationPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <PanelCard className="lg:col-span-4 divide-y divide-slate-100 overflow-hidden">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-4 items-stretch">
+        <PanelCard className="lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto divide-y divide-slate-100">
           {LOCATIONS.map(([key, title]) => (
             <button
               key={key}
@@ -133,7 +135,7 @@ export const NavigationPage: React.FC = () => {
           ))}
         </PanelCard>
 
-        <PanelCard className="lg:col-span-8 p-5 space-y-4 text-xs">
+        <PanelCard className="lg:col-span-8 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-4 text-xs">
           {can('cms.edit') && (
             <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
               <span className="font-semibold text-slate-800 block">Add Link to {loc}</span>

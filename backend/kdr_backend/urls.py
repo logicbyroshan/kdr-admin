@@ -6,7 +6,8 @@ Default Django admin UI has been removed in favor of the custom KDR Panel at pan
 
 from django.conf import settings
 from django.conf.urls.static import static
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,23 +16,19 @@ from apps.cms.views import PublicSitemapXmlView
 from apps.core.views import SiteSettingsView, StatisticListView, TrustedClientListView
 from apps.enquiries.views import EnquiryCreateView
 from apps.faqs.views import FAQListView
-from apps.mail.views import (
-    PublicMailClickRedirectView,
-    PublicMailOpenPixelView,
-    PublicMailUnsubscribeView,
-)
 from apps.portfolio.views import PortfolioDetailView, PortfolioListView
 from apps.pricing.views import PricingPlanListView
 from apps.products.views import ProductDetailView, ProductListView
 from apps.services.views import ServiceDetailView, ServiceListView
 from apps.testimonials.views import TestimonialListView
+from apps.tools.views import ToolDetailView, ToolListView
 
 
 class HealthCheckView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        return Response({'status': 'ok'})
+        return Response({'status': 'ok', 'service': 'kdr-base'})
 
 
 api_v1_patterns = [
@@ -41,6 +38,8 @@ api_v1_patterns = [
     path('trusted-clients/', TrustedClientListView.as_view(), name='api-trusted-clients'),
     path('products/', ProductListView.as_view(), name='api-products-list'),
     path('products/<slug:slug>/', ProductDetailView.as_view(), name='api-products-detail'),
+    path('tools/', ToolListView.as_view(), name='api-tools-list'),
+    path('tools/<slug:slug>/', ToolDetailView.as_view(), name='api-tools-detail'),
     path('services/', ServiceListView.as_view(), name='api-services-list'),
     path('services/<slug:slug>/', ServiceDetailView.as_view(), name='api-services-detail'),
     path('portfolio/', PortfolioListView.as_view(), name='api-portfolio-list'),
@@ -52,11 +51,6 @@ api_v1_patterns = [
     path('cms/', include('apps.cms.urls')),
     path('panel/', include('apps.panel_auth.urls')),
     path('panel/', include('apps.cms.panel_urls')),
-    path('panel/km/', include('apps.km.urls')),
-    path('panel/mail/', include('apps.mail.urls')),
-    path('mail/unsubscribe/<str:token>/', PublicMailUnsubscribeView.as_view(), name='public-mail-unsubscribe'),
-    path('mail/o/<str:token>.gif', PublicMailOpenPixelView.as_view(), name='public-mail-open-pixel'),
-    path('mail/c/<str:token>/', PublicMailClickRedirectView.as_view(), name='public-mail-click'),
 ]
 
 urlpatterns = [
@@ -67,3 +61,11 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+else:
+    urlpatterns += [
+        re_path(
+            r'^media/cms/(?P<path>.*)$',
+            serve,
+            {'document_root': settings.MEDIA_ROOT / 'cms'},
+        ),
+    ]

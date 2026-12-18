@@ -10,6 +10,9 @@ export interface PricingPlanRecord {
   id: number;
   product?: number | null;
   product_name?: string;
+  tool?: number | null;
+  tool_name?: string;
+  scope?: 'product' | 'tool' | 'service';
   name: string;
   price: string;
   billing_period: string;
@@ -17,6 +20,7 @@ export interface PricingPlanRecord {
   features?: string;
   cta_text: string;
   cta_url: string;
+  is_featured?: boolean;
   display_order?: number;
   is_published: boolean;
 }
@@ -65,6 +69,18 @@ interface TrustedClientItem {
   is_published: boolean;
 }
 
+interface TestimonialItem {
+  id: number;
+  customer_name: string;
+  designation: string;
+  company: string;
+  testimonial_text: string;
+  related_product?: number | null;
+  related_product_name?: string;
+  display_order: number;
+  is_published: boolean;
+}
+
 const slugify = (val: string) =>
   val
     .toLowerCase()
@@ -98,13 +114,18 @@ export const SectionPricingManager: React.FC<SectionPricingManagerProps> = ({
     queryKey: ['panel-pricing'],
     queryFn: async () => (await panelApi.get<PricingPlanRecord[]>('/pricing/')).data,
   });
+  const { data: toolsList = [] } = useQuery({
+    queryKey: ['panel-tools'],
+    enabled: scope === 'tools',
+    queryFn: async () => (await panelApi.get<Array<{ id: number; name: string; slug: string }>>('/tools/')).data,
+  });
 
   const scopedPlans = useMemo(() => {
     return allPlans.filter((p) => {
       const url = (p.cta_url || '').toLowerCase();
-      if (scope === 'products') return Boolean(p.product) || url.includes('/products');
-      if (scope === 'tools') return url.includes('/tools');
-      return !p.product && !url.includes('/products') && !url.includes('/tools');
+      if (scope === 'products') return p.scope === 'product' || Boolean(p.product) || url.includes('/products');
+      if (scope === 'tools') return p.scope === 'tool' || Boolean(p.tool) || url.includes('/tools');
+      return p.scope === 'service' || (!p.product && !p.tool && p.scope !== 'product' && p.scope !== 'tool' && !url.includes('/products') && !url.includes('/tools'));
     });
   }, [allPlans, scope]);
 
@@ -115,13 +136,16 @@ export const SectionPricingManager: React.FC<SectionPricingManagerProps> = ({
     mutationFn: async (item: Partial<PricingPlanRecord>) => {
       const payload = {
         product: scope === 'products' ? item.product || null : null,
+        tool: scope === 'tools' ? item.tool || null : null,
+        scope: scope === 'products' ? 'product' : scope === 'tools' ? 'tool' : 'service',
         name: item.name || '',
         price: item.price || '',
         billing_period: item.billing_period || 'month',
-        description: item.description || '',
-        features: item.features?.trim() || 'Included standard features',
+        description: item.description ?? '',
+        features: item.features ?? '',
         cta_text: item.cta_text || 'Get Started',
         cta_url: item.cta_url || defaultCtaUrl,
+        is_featured: Boolean(item.is_featured),
         display_order: Number(item.display_order || 0),
         is_published: Boolean(item.is_published),
       };
@@ -159,8 +183,8 @@ export const SectionPricingManager: React.FC<SectionPricingManagerProps> = ({
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-900">
           {title || `${scope.charAt(0).toUpperCase() + scope.slice(1)} Pricing Tiers (${scopedPlans.length})`}
         </h3>
@@ -171,13 +195,16 @@ export const SectionPricingManager: React.FC<SectionPricingManagerProps> = ({
             onClick={() =>
               setForm({
                 product: scope === 'products' ? products[0]?.id || null : null,
+                tool: scope === 'tools' ? toolsList[0]?.id || null : null,
+                scope: scope === 'products' ? 'product' : scope === 'tools' ? 'tool' : 'service',
                 name: '',
                 price: '',
-                billing_period: scope === 'services' ? 'per project / milestone' : 'month',
+                billing_period: scope === 'services' ? 'per project / milestone' : scope === 'tools' ? 'Lifetime' : 'month',
                 description: '',
                 features: '',
                 cta_text: scope === 'services' ? 'Request Quotation' : 'Get Started',
                 cta_url: defaultCtaUrl,
+                is_featured: false,
                 display_order: scopedPlans.length + 1,
                 is_published: true,
               })
@@ -188,185 +215,231 @@ export const SectionPricingManager: React.FC<SectionPricingManagerProps> = ({
         )}
       </div>
 
-      {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
-
-      {form && can('cms.edit') && (
-        <PanelCard className="p-5 space-y-4 bg-slate-50/70">
-          <h4 className="text-sm font-semibold text-slate-900">
-            {form.id ? `Edit ${form.name}` : 'Create Pricing Plan'}
-          </h4>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {scope === 'products' && products.length > 0 && (
-              <KDRSelect
-                label="Linked Product (Optional)"
-                value={form.product ?? ''}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, product: e.target.value ? Number(e.target.value) : null }))
-                }
-              >
-                <option value="">General Product Tier</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </KDRSelect>
-            )}
-            <KDRInput
-              label="Plan Name"
-              required
-              placeholder="Pro Bureau"
-              value={form.name || ''}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            />
-            <KDRInput
-              label="Price"
-              required
-              placeholder="₹2,499"
-              value={form.price || ''}
-              onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-            />
-            <KDRInput
-              label="Billing Period"
-              placeholder="month / milestone"
-              value={form.billing_period || ''}
-              onChange={(e) => setForm((f) => ({ ...f, billing_period: e.target.value }))}
-            />
-            <KDRInput
-              label="CTA Text"
-              value={form.cta_text || ''}
-              onChange={(e) => setForm((f) => ({ ...f, cta_text: e.target.value }))}
-            />
-            <KDRInput
-              label="CTA Destination URL"
-              className="font-mono"
-              value={form.cta_url || ''}
-              onChange={(e) => setForm((f) => ({ ...f, cta_url: e.target.value }))}
-            />
-            <KDRInput
-              label="Display Order"
-              type="number"
-              value={form.display_order ?? 0}
-              onChange={(e) => setForm((f) => ({ ...f, display_order: Number(e.target.value) }))}
-            />
-            <div className="md:col-span-3">
-              <KDRTextarea
-                label="Description"
-                rows={2}
-                value={form.description || ''}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              />
-            </div>
-            <div className="md:col-span-3">
-              <KDRTextarea
-                label="Included Features (one per line)"
-                rows={3}
-                placeholder={'Unlimited ID projects\nBulk photo matching\nCorelDRAW export bundle'}
-                value={form.features || ''}
-                onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
-            <KDRSwitch
-              checked={Boolean(form.is_published)}
-              onChange={(val) => setForm((f) => ({ ...f, is_published: val }))}
-              label="Published"
-            />
-            <div className="flex items-center gap-2">
-              <PanelButton type="button" variant="outline" size="sm" onClick={() => setForm(null)}>
-                Cancel
-              </PanelButton>
-              <PanelButton
-                type="button"
-                size="sm"
-                loading={savePlan.isPending}
-                onClick={() => savePlan.mutate(form)}
-                disabled={!form.name?.trim() || !form.price?.trim()}
-              >
-                <Save className="w-3.5 h-3.5" /> Save Plan
-              </PanelButton>
-            </div>
-          </div>
-        </PanelCard>
+      {feedback && (
+        <div className="shrink-0">
+          <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />
+        </div>
       )}
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-40 bg-white border border-slate-200 rounded-lg animate-pulse" />
-          ))}
-        </div>
-      ) : scopedPlans.length === 0 ? (
-        <PanelCard>
-          <EmptyState
-            icon={<Tag className="w-5 h-5" />}
-            title={`No ${scope} pricing plans yet`}
-            description={`Add commercial pricing tiers dedicated to your ${scope} section.`}
-          />
-        </PanelCard>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {scopedPlans.map((p) => (
-            <PanelCard key={p.id} className="p-4 flex flex-col justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    {p.product_name && (
-                      <span className="text-[10px] font-mono uppercase text-[#0062E3] block truncate">
-                        {p.product_name}
-                      </span>
-                    )}
-                    <h4 className="text-sm font-semibold text-slate-900 truncate">{p.name}</h4>
-                  </div>
-                  <StatusBadge status={p.is_published ? 'published' : 'hidden'} />
-                </div>
-                <p className="text-xl font-semibold text-[#0062E3] tabular-nums">
-                  {p.price}{' '}
-                  <span className="text-xs text-slate-500 font-normal">/ {p.billing_period}</span>
-                </p>
-                {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
-              </div>
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                {can('cms.edit') ? (
-                  <PanelButton type="button" variant="secondary" size="xs" onClick={() => togglePublish.mutate(p)}>
-                    {p.is_published ? 'Set Hidden' : 'Set Published'}
-                  </PanelButton>
-                ) : (
-                  <span />
-                )}
-                <div className="flex items-center gap-1">
-                  {can('cms.edit') && (
-                    <PanelButton
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setForm(p)}
-                      aria-label={`Edit ${p.name}`}
-                      title="Edit plan"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </PanelButton>
-                  )}
-                  {can('cms.delete') && (
-                    <PanelButton
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setConfirmDelete(p)}
-                      aria-label={`Delete ${p.name}`}
-                      title="Delete plan"
-                      className="text-slate-400 hover:text-rose-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </PanelButton>
-                  )}
-                </div>
-              </div>
+      <div
+        className={
+          form && can('cms.edit')
+            ? 'lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-4 items-stretch'
+            : 'lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5'
+        }
+      >
+        <div className={form && can('cms.edit') ? 'lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto pr-0.5' : ''}>
+          {isLoading ? (
+            <div className={`grid grid-cols-1 ${form ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'} gap-4`}>
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-40 bg-white border border-slate-200 rounded-lg animate-pulse" />
+              ))}
+            </div>
+          ) : scopedPlans.length === 0 ? (
+            <PanelCard>
+              <EmptyState
+                icon={<Tag className="w-5 h-5" />}
+                title={`No ${scope} pricing plans yet`}
+                description={`Add commercial pricing tiers dedicated to your ${scope} section.`}
+              />
             </PanelCard>
-          ))}
+          ) : (
+            <div className={`grid grid-cols-1 ${form ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'} gap-4`}>
+              {scopedPlans.map((p) => (
+                <PanelCard
+                  key={p.id}
+                  className={`p-4 flex flex-col justify-between gap-3 transition-colors ${
+                    form?.id === p.id ? 'border-[#0062E3] ring-2 ring-blue-100' : ''
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        {(p.product_name || p.tool_name) && (
+                          <span className="text-[10px] font-mono uppercase text-[#0062E3] block truncate">
+                            {p.product_name || p.tool_name}
+                          </span>
+                        )}
+                        <h4 className="text-sm font-semibold text-slate-900 truncate">{p.name}</h4>
+                      </div>
+                      <StatusBadge status={p.is_published ? 'published' : 'hidden'} />
+                    </div>
+                    <p className="text-xl font-semibold text-[#0062E3] tabular-nums">
+                      {p.price}{' '}
+                      <span className="text-xs text-slate-500 font-normal">/ {p.billing_period}</span>
+                    </p>
+                    {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                    {can('cms.edit') ? (
+                      <PanelButton type="button" variant="secondary" size="xs" onClick={() => togglePublish.mutate(p)}>
+                        {p.is_published ? 'Set Hidden' : 'Set Published'}
+                      </PanelButton>
+                    ) : (
+                      <span />
+                    )}
+                    <div className="flex items-center gap-1">
+                      {can('cms.edit') && (
+                        <PanelButton
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setForm(p)}
+                          aria-label={`Edit ${p.name}`}
+                          title="Edit plan"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </PanelButton>
+                      )}
+                      {can('cms.delete') && (
+                        <PanelButton
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setConfirmDelete(p)}
+                          aria-label={`Delete ${p.name}`}
+                          title="Delete plan"
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </PanelButton>
+                      )}
+                    </div>
+                  </div>
+                </PanelCard>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+
+        {form && can('cms.edit') && (
+          <PanelCard className="lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-4 bg-slate-50/70">
+            <h4 className="text-sm font-semibold text-slate-900">
+              {form.id ? `Edit ${form.name}` : 'Create Pricing Plan'}
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {scope === 'products' && products.length > 0 && (
+                <div className="md:col-span-2">
+                  <KDRSelect
+                    label="Linked Product (Optional)"
+                    value={form.product ?? ''}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, product: e.target.value ? Number(e.target.value) : null }))
+                    }
+                  >
+                    <option value="">General Product Tier</option>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </KDRSelect>
+                </div>
+              )}
+              {scope === 'tools' && toolsList.length > 0 && (
+                <div className="md:col-span-2">
+                  <KDRSelect
+                    label="Linked Tool (Optional)"
+                    value={form.tool ?? ''}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, tool: e.target.value ? Number(e.target.value) : null }))
+                    }
+                  >
+                    <option value="">General Tool License</option>
+                    {toolsList.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </KDRSelect>
+                </div>
+              )}
+              <KDRInput
+                label="Plan Name"
+                required
+                placeholder="Pro Bureau"
+                value={form.name || ''}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+              <KDRInput
+                label="Price"
+                required
+                placeholder="₹2,499"
+                value={form.price || ''}
+                onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+              />
+              <KDRInput
+                label="Billing Period"
+                placeholder="month / milestone"
+                value={form.billing_period || ''}
+                onChange={(e) => setForm((f) => ({ ...f, billing_period: e.target.value }))}
+              />
+              <KDRInput
+                label="CTA Text"
+                value={form.cta_text || ''}
+                onChange={(e) => setForm((f) => ({ ...f, cta_text: e.target.value }))}
+              />
+              <KDRInput
+                label="CTA Destination URL"
+                className="font-mono"
+                value={form.cta_url || ''}
+                onChange={(e) => setForm((f) => ({ ...f, cta_url: e.target.value }))}
+              />
+              <KDRInput
+                label="Display Order"
+                type="number"
+                value={form.display_order ?? 0}
+                onChange={(e) => setForm((f) => ({ ...f, display_order: Number(e.target.value) }))}
+              />
+              <div className="md:col-span-2">
+                <KDRTextarea
+                  label="Description"
+                  rows={2}
+                  value={form.description || ''}
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <KDRTextarea
+                  label="Included Features (one per line)"
+                  rows={3}
+                  placeholder={'Unlimited ID projects\nBulk photo matching\nCorelDRAW export bundle'}
+                  value={form.features || ''}
+                  onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center gap-4">
+                <KDRSwitch
+                  checked={Boolean(form.is_published)}
+                  onChange={(val) => setForm((f) => ({ ...f, is_published: val }))}
+                  label="Published"
+                />
+                <KDRSwitch
+                  checked={Boolean(form.is_featured)}
+                  onChange={(val) => setForm((f) => ({ ...f, is_featured: val }))}
+                  label="Featured Tier"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <PanelButton type="button" variant="outline" size="sm" onClick={() => setForm(null)}>
+                  Cancel
+                </PanelButton>
+                <PanelButton
+                  type="button"
+                  size="sm"
+                  loading={savePlan.isPending}
+                  onClick={() => savePlan.mutate(form)}
+                  disabled={!form.name?.trim() || !form.price?.trim()}
+                >
+                  <Save className="w-3.5 h-3.5" /> Save Plan
+                </PanelButton>
+              </div>
+            </div>
+          </PanelCard>
+        )}
+      </div>
 
       <KDRConfirmDialog
         isOpen={Boolean(confirmDelete)}
@@ -396,7 +469,7 @@ export const SectionFAQManager: React.FC<SectionFAQManagerProps> = ({ category, 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<FAQRecord | null>(null);
 
-  const backendCategory = category === 'tools' ? 'support' : category;
+  const backendCategory = category;
 
   const { data: allFaqs = [], isLoading } = useQuery({
     queryKey: ['panel-faqs'],
@@ -404,9 +477,6 @@ export const SectionFAQManager: React.FC<SectionFAQManagerProps> = ({ category, 
   });
 
   const faqs = useMemo(() => {
-    if (category === 'tools') {
-      return allFaqs.filter((f) => f.category === 'support' || f.category === 'general');
-    }
     return allFaqs.filter((f) => f.category === category);
   }, [allFaqs, category]);
 
@@ -457,130 +527,147 @@ export const SectionFAQManager: React.FC<SectionFAQManagerProps> = ({ category, 
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-900">
           {title || `${category.charAt(0).toUpperCase() + category.slice(1)} FAQs (${faqs.length})`}
         </h3>
       </div>
 
-      {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
-
-      {can('cms.edit') && (
-        <PanelCard className="p-4 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div className="md:col-span-3">
-              <KDRInput
-                label="Add New FAQ"
-                placeholder={`Question about ${category}...`}
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-              />
-            </div>
-            <PanelButton
-              type="button"
-              size="sm"
-              loading={addFaq.isPending}
-              disabled={!question.trim() || !answer.trim()}
-              onClick={() => addFaq.mutate()}
-            >
-              <Plus className="w-3.5 h-3.5" /> Add FAQ
-            </PanelButton>
-          </div>
-          <KDRTextarea
-            label="Answer"
-            rows={2}
-            placeholder="Accurate, concise answer..."
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-          />
-        </PanelCard>
+      {feedback && (
+        <div className="shrink-0">
+          <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />
+        </div>
       )}
 
-      <PanelCard className="divide-y divide-slate-100">
-        {isLoading ? (
-          <div className="p-4 text-xs text-slate-500">Loading FAQs...</div>
-        ) : faqs.length === 0 ? (
-          <EmptyState
-            icon={<HelpCircle className="w-5 h-5" />}
-            title={`No FAQs in ${category} yet`}
-            description="Add common customer questions and answers above."
-          />
-        ) : (
-          faqs.map((f) =>
-            editingFaq?.id === f.id ? (
-              <div key={f.id} className="p-4 space-y-2.5 bg-slate-50/80">
-                <KDRInput
-                  label="Question"
-                  value={editingFaq.question}
-                  onChange={(e) => setEditingFaq({ ...editingFaq, question: e.target.value })}
-                />
-                <KDRTextarea
-                  label="Answer"
-                  rows={2}
-                  value={editingFaq.answer}
-                  onChange={(e) => setEditingFaq({ ...editingFaq, answer: e.target.value })}
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <KDRSwitch
-                    checked={editingFaq.is_published}
-                    onChange={(v) => setEditingFaq({ ...editingFaq, is_published: v })}
-                    label="Published"
-                  />
-                  <div className="flex items-center gap-2">
-                    <PanelButton type="button" variant="outline" size="xs" onClick={() => setEditingFaq(null)}>
-                      Cancel
-                    </PanelButton>
-                    <PanelButton
-                      type="button"
-                      size="xs"
-                      loading={updateFaq.isPending}
-                      onClick={() => updateFaq.mutate(editingFaq)}
-                    >
-                      <Save className="w-3.5 h-3.5" /> Save FAQ
-                    </PanelButton>
-                  </div>
-                </div>
-              </div>
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-4 items-stretch">
+        <PanelCard className={`${can('cms.edit') ? 'lg:col-span-7' : 'lg:col-span-12'} lg:h-full lg:min-h-0 flex flex-col overflow-hidden`}>
+          <div className="shrink-0 px-4 py-2.5 bg-slate-50/70 border-b border-slate-100">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Published &amp; Draft Questions ({faqs.length})
+            </span>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+            {isLoading ? (
+              <div className="p-4 text-xs text-slate-500">Loading FAQs...</div>
+            ) : faqs.length === 0 ? (
+              <EmptyState
+                icon={<HelpCircle className="w-5 h-5" />}
+                title={`No FAQs in ${category} yet`}
+                description="Add common customer questions and answers on the right."
+              />
             ) : (
-              <div key={f.id} className="p-4 flex items-start justify-between gap-4 text-xs">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold text-slate-900 text-sm">{f.question}</p>
-                    <StatusBadge status={f.is_published ? 'published' : 'hidden'} />
+              faqs.map((f) =>
+                editingFaq?.id === f.id ? (
+                  <div key={f.id} className="p-4 space-y-2.5 bg-slate-50/80">
+                    <KDRInput
+                      label="Question"
+                      value={editingFaq.question}
+                      onChange={(e) => setEditingFaq({ ...editingFaq, question: e.target.value })}
+                    />
+                    <KDRTextarea
+                      label="Answer"
+                      rows={3}
+                      value={editingFaq.answer}
+                      onChange={(e) => setEditingFaq({ ...editingFaq, answer: e.target.value })}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <KDRSwitch
+                        checked={editingFaq.is_published}
+                        onChange={(v) => setEditingFaq({ ...editingFaq, is_published: v })}
+                        label="Published"
+                      />
+                      <div className="flex items-center gap-2">
+                        <PanelButton type="button" variant="outline" size="xs" onClick={() => setEditingFaq(null)}>
+                          Cancel
+                        </PanelButton>
+                        <PanelButton
+                          type="button"
+                          size="xs"
+                          loading={updateFaq.isPending}
+                          onClick={() => updateFaq.mutate(editingFaq)}
+                        >
+                          <Save className="w-3.5 h-3.5" /> Save FAQ
+                        </PanelButton>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-slate-600 leading-relaxed">{f.answer}</p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {can('cms.edit') && (
-                    <PanelButton
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setEditingFaq(f)}
-                      aria-label={`Edit FAQ ${f.question}`}
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </PanelButton>
-                  )}
-                  {can('cms.delete') && (
-                    <PanelButton
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => setConfirmDelete(f)}
-                      aria-label={`Delete FAQ ${f.question}`}
-                      className="text-slate-400 hover:text-rose-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </PanelButton>
-                  )}
-                </div>
-              </div>
-            )
-          )
+                ) : (
+                  <div key={f.id} className="p-4 flex items-start justify-between gap-4 text-xs hover:bg-slate-50/60">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-slate-900 text-sm">{f.question}</p>
+                        <StatusBadge status={f.is_published ? 'published' : 'hidden'} />
+                      </div>
+                      <p className="text-slate-600 leading-relaxed">{f.answer}</p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {can('cms.edit') && (
+                        <PanelButton
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setEditingFaq(f)}
+                          aria-label={`Edit FAQ ${f.question}`}
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </PanelButton>
+                      )}
+                      {can('cms.delete') && (
+                        <PanelButton
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setConfirmDelete(f)}
+                          aria-label={`Delete FAQ ${f.question}`}
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </PanelButton>
+                      )}
+                    </div>
+                  </div>
+                )
+              )
+            )}
+          </div>
+        </PanelCard>
+
+        {can('cms.edit') && (
+          <PanelCard className="lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-3.5">
+            <div>
+              <h4 className="text-sm font-semibold text-slate-900">Add New FAQ</h4>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Published FAQs appear directly in the public {category} section.
+              </p>
+            </div>
+            <KDRInput
+              label="Question"
+              placeholder={`Question about ${category}...`}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
+            <KDRTextarea
+              label="Answer"
+              rows={5}
+              placeholder="Accurate, concise answer..."
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
+            <div className="pt-2 border-t border-slate-100 flex justify-end">
+              <PanelButton
+                type="button"
+                size="sm"
+                loading={addFaq.isPending}
+                disabled={!question.trim() || !answer.trim()}
+                onClick={() => addFaq.mutate()}
+              >
+                <Plus className="w-3.5 h-3.5" /> Add FAQ
+              </PanelButton>
+            </div>
+          </PanelCard>
         )}
-      </PanelCard>
+      </div>
 
       <KDRConfirmDialog
         isOpen={Boolean(confirmDelete)}
@@ -599,13 +686,14 @@ export const SectionFAQManager: React.FC<SectionFAQManagerProps> = ({ category, 
 export const ShowcaseCollectionsPanel: React.FC = () => {
   const { can } = useAuth();
   const qc = useQueryClient();
-  const [subTab, setSubTab] = useState<'portfolio' | 'stats' | 'clients'>('portfolio');
+  const [subTab, setSubTab] = useState<'portfolio' | 'stats' | 'clients' | 'testimonials'>('portfolio');
   const [portfolioForm, setPortfolioForm] = useState<Partial<PortfolioItem> | null>(null);
   const [statForm, setStatForm] = useState<Partial<StatItem> | null>(null);
   const [clientForm, setClientForm] = useState<Partial<TrustedClientItem> | null>(null);
+  const [testimonialForm, setTestimonialForm] = useState<Partial<TestimonialItem> | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
-    kind: 'portfolio' | 'stat' | 'client';
+    kind: 'portfolio' | 'stat' | 'client' | 'testimonial';
     id: number;
     label: string;
   } | null>(null);
@@ -621,6 +709,15 @@ export const ShowcaseCollectionsPanel: React.FC = () => {
   const { data: clients = [] } = useQuery({
     queryKey: ['panel-trusted-clients'],
     queryFn: async () => (await panelApi.get<TrustedClientItem[]>('/trusted-clients/')).data,
+  });
+  const { data: testimonials = [] } = useQuery({
+    queryKey: ['panel-testimonials'],
+    queryFn: async () => (await panelApi.get<TestimonialItem[]>('/testimonials/')).data,
+  });
+  const { data: testimonialProducts = [] } = useQuery({
+    queryKey: ['panel-products'],
+    enabled: subTab === 'testimonials',
+    queryFn: async () => (await panelApi.get<Array<{ id: number; name: string }>>('/products/')).data,
   });
 
   const savePortfolio = useMutation({
@@ -727,16 +824,55 @@ export const ShowcaseCollectionsPanel: React.FC = () => {
     },
   });
 
-  return (
-    <div className="space-y-4">
-      {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
+  const saveTestimonial = useMutation({
+    mutationFn: async (item: Partial<TestimonialItem>) => {
+      const payload = {
+        customer_name: item.customer_name || '',
+        designation: item.designation || '',
+        company: item.company || '',
+        testimonial_text: item.testimonial_text || '',
+        related_product: item.related_product || null,
+        display_order: Number(item.display_order || 0),
+        is_published: Boolean(item.is_published),
+      };
+      return item.id ? panelApi.patch(`/testimonials/${item.id}/`, payload) : panelApi.post('/testimonials/', payload);
+    },
+    onSuccess: () => {
+      setTestimonialForm(null);
+      setFeedback('Testimonial saved.');
+      qc.invalidateQueries({ queryKey: ['panel-testimonials'] });
+    },
+    onError: (err) => setFeedback(formatErr(err, 'Testimonial save')),
+  });
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+  const deleteTestimonial = useMutation({
+    mutationFn: async (id: number) => panelApi.delete(`/testimonials/${id}/`),
+    onSuccess: () => {
+      setConfirmDelete(null);
+      setFeedback('Testimonial deleted.');
+      qc.invalidateQueries({ queryKey: ['panel-testimonials'] });
+    },
+    onError: (err) => {
+      setConfirmDelete(null);
+      setFeedback(formatErr(err, 'Testimonial delete'));
+    },
+  });
+
+  return (
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3">
+      {feedback && (
+        <div className="shrink-0">
+          <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />
+        </div>
+      )}
+
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
           {[
             ['portfolio', `Portfolio (${portfolio.length})`],
             ['stats', `Statistics (${stats.length})`],
             ['clients', `Trusted Clients (${clients.length})`],
+            ['testimonials', `Testimonials (${testimonials.length})`],
           ].map(([k, label]) => (
             <button
               key={k}
@@ -810,8 +946,28 @@ export const ShowcaseCollectionsPanel: React.FC = () => {
             <Plus className="w-3.5 h-3.5" /> Add Trusted Client
           </PanelButton>
         )}
+        {can('cms.edit') && subTab === 'testimonials' && (
+          <PanelButton
+            type="button"
+            size="sm"
+            onClick={() =>
+              setTestimonialForm({
+                customer_name: '',
+                designation: '',
+                company: '',
+                testimonial_text: '',
+                related_product: null,
+                display_order: testimonials.length + 1,
+                is_published: true,
+              })
+            }
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Testimonial
+          </PanelButton>
+        )}
       </div>
 
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5 space-y-4">
       {subTab === 'portfolio' && (
         <div className="space-y-4">
           {portfolioForm && can('cms.edit') && (
@@ -1057,19 +1213,90 @@ export const ShowcaseCollectionsPanel: React.FC = () => {
         </div>
       )}
 
+      {subTab === 'testimonials' && (
+        <div className="space-y-4">
+          {testimonialForm && can('cms.edit') && (
+            <PanelCard className="p-5 space-y-4 bg-slate-50/70">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <KDRInput label="Customer Name" required value={testimonialForm.customer_name || ''} onChange={(e) => setTestimonialForm((f) => ({ ...f, customer_name: e.target.value }))} />
+                <KDRInput label="Designation" value={testimonialForm.designation || ''} onChange={(e) => setTestimonialForm((f) => ({ ...f, designation: e.target.value }))} />
+                <KDRInput label="Company / Institution" value={testimonialForm.company || ''} onChange={(e) => setTestimonialForm((f) => ({ ...f, company: e.target.value }))} />
+                <KDRSelect
+                  label="Related Product (Optional)"
+                  value={testimonialForm.related_product ?? ''}
+                  onChange={(e) => setTestimonialForm((f) => ({ ...f, related_product: e.target.value ? Number(e.target.value) : null }))}
+                >
+                  <option value="">General</option>
+                  {testimonialProducts.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </KDRSelect>
+                <KDRInput label="Order" type="number" value={testimonialForm.display_order ?? 0} onChange={(e) => setTestimonialForm((f) => ({ ...f, display_order: Number(e.target.value) }))} />
+                <div className="flex items-end pb-1">
+                  <KDRSwitch checked={Boolean(testimonialForm.is_published)} onChange={(val) => setTestimonialForm((f) => ({ ...f, is_published: val }))} label="Published" />
+                </div>
+                <div className="md:col-span-3">
+                  <KDRTextarea label="Testimonial Quote" required rows={3} value={testimonialForm.testimonial_text || ''} onChange={(e) => setTestimonialForm((f) => ({ ...f, testimonial_text: e.target.value }))} />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <PanelButton type="button" variant="outline" size="sm" onClick={() => setTestimonialForm(null)}>Cancel</PanelButton>
+                <PanelButton type="button" size="sm" loading={saveTestimonial.isPending} onClick={() => saveTestimonial.mutate(testimonialForm)} disabled={!testimonialForm.customer_name || !testimonialForm.testimonial_text}>
+                  <Save className="w-3.5 h-3.5" /> Save Testimonial
+                </PanelButton>
+              </div>
+            </PanelCard>
+          )}
+          {testimonials.length === 0 ? (
+            <PanelCard>
+              <EmptyState icon={<Users className="w-5 h-5" />} title="No testimonials yet" description="Add client quotes to highlight customer outcomes." />
+            </PanelCard>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {testimonials.map((tm) => (
+                <PanelCard key={tm.id} className="p-4 flex flex-col justify-between gap-2">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-semibold text-slate-900">{tm.customer_name}</h4>
+                      <StatusBadge status={tm.is_published ? 'published' : 'hidden'} />
+                    </div>
+                    <p className="text-[11px] font-mono text-[#0062E3]">{[tm.designation, tm.company].filter(Boolean).join(' • ')}</p>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">“{tm.testimonial_text}”</p>
+                  </div>
+                  <div className="flex justify-end gap-1 pt-2 border-t border-slate-100">
+                    {can('cms.edit') && (
+                      <PanelButton type="button" variant="ghost" size="xs" onClick={() => setTestimonialForm(tm)}>
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </PanelButton>
+                    )}
+                    {can('cms.delete') && (
+                      <PanelButton type="button" variant="ghost" size="xs" className="text-slate-400 hover:text-rose-600" onClick={() => setConfirmDelete({ kind: 'testimonial', id: tm.id, label: tm.customer_name })}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </PanelButton>
+                    )}
+                  </div>
+                </PanelCard>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      </div>
+
       <KDRConfirmDialog
         isOpen={Boolean(confirmDelete)}
         title="Confirm Deletion"
         message={`Permanently delete "${confirmDelete?.label}"?`}
         confirmLabel="Delete"
         danger
-        loading={deletePortfolio.isPending || deleteStat.isPending || deleteClient.isPending}
+        loading={deletePortfolio.isPending || deleteStat.isPending || deleteClient.isPending || deleteTestimonial.isPending}
         onCancel={() => setConfirmDelete(null)}
         onConfirm={() => {
           if (!confirmDelete) return;
           if (confirmDelete.kind === 'portfolio') deletePortfolio.mutate(confirmDelete.id);
           else if (confirmDelete.kind === 'stat') deleteStat.mutate(confirmDelete.id);
-          else deleteClient.mutate(confirmDelete.id);
+          else if (confirmDelete.kind === 'client') deleteClient.mutate(confirmDelete.id);
+          else deleteTestimonial.mutate(confirmDelete.id);
         }}
       />
     </div>

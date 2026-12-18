@@ -13,12 +13,9 @@ const ProductsPage = lazy(() => import('./pages/ProductsServicesPage').then((m) 
 const ToolsPage = lazy(() => import('./pages/ProductsServicesPage').then((m) => ({ default: m.ToolsPage })));
 const ServicesPage = lazy(() => import('./pages/ProductsServicesPage').then((m) => ({ default: m.ServicesPage })));
 const NavigationPage = lazy(() => import('./pages/NavigationPage').then((m) => ({ default: m.NavigationPage })));
-const MediaLibraryPage = lazy(() => import('./pages/MediaLibraryPage').then((m) => ({ default: m.MediaLibraryPage })));
 const SEOPage = lazy(() => import('./pages/SEOPage').then((m) => ({ default: m.SEOPage })));
 const LeadsPage = lazy(() => import('./pages/LeadsPage').then((m) => ({ default: m.LeadsPage })));
 const ConversionPage = lazy(() => import('./pages/ConversionPage').then((m) => ({ default: m.ConversionPage })));
-const MailModulePage = lazy(() => import('./pages/MailModulePage').then((m) => ({ default: m.MailModulePage })));
-const KMModulePage = lazy(() => import('./pages/KMModulePage').then((m) => ({ default: m.KMModulePage })));
 const SettingsSecurityPage = lazy(() =>
   import('./pages/SettingsUsersAuditPages').then((m) => ({ default: m.SettingsSecurityPage }))
 );
@@ -87,13 +84,9 @@ const PanelRouter: React.FC = () => {
           <Route path="pricing" element={<Navigate to="/products?tab=pricing" replace />} />
           <Route path="navigation" element={<GuardedRoute cap="cms.view"><NavigationPage /></GuardedRoute>} />
           <Route path="blog" element={<Navigate to="/pages?tab=blog" replace />} />
-          <Route path="media" element={<GuardedRoute cap="media.view"><MediaLibraryPage /></GuardedRoute>} />
           <Route path="seo" element={<GuardedRoute cap="seo.view"><SEOPage /></GuardedRoute>} />
           <Route path="leads" element={<GuardedRoute cap="leads.view"><LeadsPage /></GuardedRoute>} />
           <Route path="conversion" element={<GuardedRoute cap="marketing.view"><ConversionPage /></GuardedRoute>} />
-          <Route path="campaigns" element={<Navigate to="/mail?tab=campaigns" replace />} />
-          <Route path="mail" element={<GuardedRoute cap="mail.view"><MailModulePage /></GuardedRoute>} />
-          <Route path="km" element={<GuardedRoute cap="km.view"><KMModulePage /></GuardedRoute>} />
           <Route path="settings" element={<SettingsSecurityPage />} />
           <Route path="users" element={<GuardedRoute cap="users.manage"><UsersPage /></GuardedRoute>} />
           <Route path="audit-logs" element={<GuardedRoute cap="audit.view"><AuditLogsPage /></GuardedRoute>} />

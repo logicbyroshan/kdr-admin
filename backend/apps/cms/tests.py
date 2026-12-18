@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from PIL import Image
@@ -198,61 +199,6 @@ class CMSWorkflowAndSecurityTests(TestCase):
         self.assertIn('https://kdrsoftwares.in/blog/coreldraw-bulk-id-card-workflow-clean-data-export/', content)
         self.assertIn('https://kdrsoftwares.in/blog/business-school-website-development-india-guide/', content)
 
-    def test_email_template_panel_crud_and_audit(self):
-        # Create template (verifies body_html XSS sanitization)
-        create_res = self.auth_client.post(
-            '/api/v1/panel/email-templates/',
-            {
-                'template_key': 'test_welcome_msg',
-                'name': 'Welcome Notification',
-                'template_type': 'enquiry_ack',
-                'subject': 'Welcome to KDR, {{full_name}}',
-                'body_html': '<p>Hello {{full_name}}, thank you for contacting KDR Softwares.</p><script>alert(1)</script><svg onload="xss()"></svg>',
-                'body_text': 'Hello {{full_name}}, thank you for contacting KDR Softwares.',
-                'is_active': True,
-            },
-            format='json',
-        )
-        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
-        self.assertNotIn('<script', create_res.data['body_html'])
-        self.assertNotIn('onload=', create_res.data['body_html'])
-        tmpl_id = create_res.data['id']
-
-        # Mail Admin can manage templates; Viewer can only read
-        mail_admin = User.objects.create_user(username='mail_mgr', email='mailmgr@kdrsoftwares.in', password='Str0ng!Password#8')
-        AdminProfile.objects.create(user=mail_admin, role=AdminProfile.ROLE_MAIL_ADMIN)
-        mail_client = APIClient()
-        mail_client.force_authenticate(user=mail_admin)
-        self.assertEqual(mail_client.get('/api/v1/panel/email-templates/').status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            mail_client.patch(f'/api/v1/panel/email-templates/{tmpl_id}/', {'name': 'Mail Admin Updated'}, format='json').status_code,
-            status.HTTP_200_OK,
-        )
-
-        viewer = User.objects.create_user(username='tpl_viewer', email='viewer@kdrsoftwares.in', password='Str0ng!Password#7')
-        AdminProfile.objects.create(user=viewer, role=AdminProfile.ROLE_VIEWER)
-        viewer_client = APIClient()
-        viewer_client.force_authenticate(user=viewer)
-        self.assertEqual(viewer_client.get('/api/v1/panel/email-templates/').status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            viewer_client.patch(f'/api/v1/panel/email-templates/{tmpl_id}/', {'name': 'Blocked'}, format='json').status_code,
-            status.HTTP_403_FORBIDDEN,
-        )
-
-        # Update template
-        patch_res = self.auth_client.patch(
-            f'/api/v1/panel/email-templates/{tmpl_id}/',
-            {'subject': 'Updated: Welcome to KDR Softwares!'},
-            format='json',
-        )
-        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(patch_res.data['subject'], 'Updated: Welcome to KDR Softwares!')
-
-        # Verify audit log recorded
-        from apps.panel_auth.models import AuditLog
-        log_entry = AuditLog.objects.filter(resource_type='email_template', resource_id=str(tmpl_id)).first()
-        self.assertIsNotNone(log_entry)
-
     def test_lead_lifecycle_workflow(self):
         # 1. Public lead submission
         lead_res = self.anon_client.post(
@@ -308,7 +254,154 @@ class CMSWorkflowAndSecurityTests(TestCase):
         pub_res = self.auth_client.post('/api/v1/panel/site-settings/', {}, format='json')
         self.assertEqual(pub_res.status_code, status.HTTP_200_OK)
         self.assertEqual(pub_res.data['company_name'], 'KDR Softwares Private Limited')
+        self.assertEqual(pub_res.data['site_name'], 'KDR Softwares Private Limited')
         self.assertEqual(pub_res.data['general_email'], 'hello@kdrsoftwares.in')
         self.assertIsNone(pub_res.data['draft_payload'])
+
+    def test_seeded_kdr_home_parity_apis(self):
+        call_command('seed_cms_defaults')
+
+        settings_res = self.anon_client.get('/api/v1/site-settings/')
+        self.assertEqual(settings_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(settings_res.data['site_name'], 'KDR Softwares')
+
+        products_res = self.anon_client.get('/api/v1/products/')
+        self.assertEqual(products_res.status_code, status.HTTP_200_OK)
+        self.assertEqual({p['slug'] for p in products_res.data}, {'cardflow', 'vidyaflow', 'printflow', 'eazeflow'})
+
+        services_res = self.anon_client.get('/api/v1/services/')
+        self.assertEqual(services_res.status_code, status.HTTP_200_OK)
+        self.assertEqual({s['slug'] for s in services_res.data}, {'web-development', 'app-development', 'custom-software', 'business-solutions'})
+
+        stats_res = self.anon_client.get('/api/v1/statistics/')
+        self.assertEqual(stats_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(stats_res.data), 3)
+
+        tools_res = self.anon_client.get('/api/v1/tools/')
+        self.assertEqual(tools_res.status_code, status.HTTP_200_OK)
+        self.assertEqual({t['slug'] for t in tools_res.data}, {'corelmate', 'pdfsmate', 'taskmate', 'foldermate'})
+
+        corel_res = self.anon_client.get('/api/v1/tools/corelmate/')
+        self.assertEqual(corel_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(corel_res.data['license']['price'], 499)
+        self.assertTrue(len(corel_res.data['workflow_steps']) >= 3)
+
+        cardflow_plans = self.anon_client.get('/api/v1/pricing/?product_slug=cardflow')
+        self.assertEqual(cardflow_plans.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(cardflow_plans.data), 3)
+        self.assertEqual(cardflow_plans.data[0]['description'], '')
+
+        tool_plans = self.anon_client.get('/api/v1/pricing/?tool_slug=corelmate&scope=tool')
+        self.assertEqual(tool_plans.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(tool_plans.data), 1)
+        self.assertEqual(tool_plans.data[0]['tool_name'], 'CorelMate')
+
+        bootstrap_res = self.anon_client.get('/api/v1/cms/bootstrap/')
+        self.assertEqual(bootstrap_res.status_code, status.HTTP_200_OK)
+        self.assertIn('tools', bootstrap_res.data['homepage_sections'])
+        self.assertIn('header_services', bootstrap_res.data['navigation'])
+        self.assertIn('header_tools', bootstrap_res.data['navigation'])
+
+        sitemap_res = self.anon_client.get('/sitemap.xml')
+        self.assertEqual(sitemap_res.status_code, status.HTTP_200_OK)
+        xml = sitemap_res.content.decode('utf-8')
+        for expected in [
+            '/about/',
+            '/careers/',
+            '/tools/',
+            '/tools/corelmate/',
+            '/cookies/',
+            '/refund-policy/',
+            '/products/cardflow/plans/starter/',
+            '/blog/eazeflow-offline-passport-kb-compression-guide/',
+        ]:
+            self.assertIn(expected, xml)
+
+    def test_panel_tools_testimonials_and_relative_url_validation(self):
+        prod_res = self.auth_client.post(
+            '/api/v1/panel/products/',
+            {
+                'name': 'CustomFlow',
+                'slug': 'customflow',
+                'tagline': 'Workflow engine',
+                'short_description': 'Short',
+                'full_description': 'Full description',
+                'status': 'active',
+                'product_url': '/products/customflow',
+                'is_published': True,
+            },
+            format='json',
+        )
+        self.assertEqual(prod_res.status_code, status.HTTP_201_CREATED)
+
+        port_res = self.auth_client.post(
+            '/api/v1/panel/portfolio/',
+            {
+                'title': 'Sample Case',
+                'slug': 'sample-case',
+                'category': 'Software Product',
+                'client_or_context': 'Agency',
+                'short_summary': 'Summary',
+                'detailed_description': 'Details',
+                'technologies': 'React, Django',
+                'project_url': '/products/customflow',
+                'published_status': True,
+            },
+            format='json',
+        )
+        self.assertEqual(port_res.status_code, status.HTTP_201_CREATED)
+
+        tool_res = self.auth_client.post(
+            '/api/v1/panel/tools/',
+            {
+                'name': 'ClipMate',
+                'slug': 'clipmate',
+                'role': 'Clipboard Organizer',
+                'tagline': 'Offline clipboard tool',
+                'badge': 'Utility',
+                'status': 'New',
+                'starting_price': '₹199',
+                'platform': 'Windows Desktop',
+                'audience': 'Studios',
+                'short_description': 'Fast clipboard helper',
+                'long_description': 'Offline clipboard helper for agencies.',
+                'license_name': 'ClipMate Lifetime License',
+                'license_price': 199,
+                'license_price_display': '₹199',
+                'draft_payload': {'name': 'ClipMate Pro'},
+                'is_published': False,
+            },
+            format='json',
+        )
+        self.assertEqual(tool_res.status_code, status.HTTP_201_CREATED)
+        tid = tool_res.data['id']
+
+        tok_res = self.auth_client.post(f'/api/v1/panel/tools/{tid}/preview-token/', {}, format='json')
+        self.assertEqual(tok_res.status_code, status.HTTP_200_OK)
+        prev_res = self.anon_client.get(f"/api/v1/cms/preview/{tok_res.data['token']}/")
+        self.assertEqual(prev_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(prev_res.data['data']['resource_type'], 'tool')
+        self.assertEqual(prev_res.data['data']['draft']['name'], 'ClipMate Pro')
+
+        pub_res = self.auth_client.post(f'/api/v1/panel/tools/{tid}/publish/', {}, format='json')
+        self.assertEqual(pub_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(pub_res.data['name'], 'ClipMate Pro')
+        self.assertTrue(pub_res.data['is_published'])
+
+        t_res = self.auth_client.post(
+            '/api/v1/panel/testimonials/',
+            {
+                'customer_name': 'Ravi Verma',
+                'designation': 'Director',
+                'company': 'Apex Print Bureau',
+                'testimonial_text': 'Cut our ID card prep time dramatically.',
+                'is_published': True,
+            },
+            format='json',
+        )
+        self.assertEqual(t_res.status_code, status.HTTP_201_CREATED)
+        pub_testimonials = self.anon_client.get('/api/v1/testimonials/')
+        self.assertEqual(pub_testimonials.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(pub_testimonials.data), 1)
 
 

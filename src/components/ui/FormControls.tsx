@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronDown, Minus, Search, X } from 'lucide-react';
 import { PanelButton } from './Primitives';
 
 interface BaseFieldProps {
@@ -9,28 +10,41 @@ interface BaseFieldProps {
   required?: boolean;
 }
 
+export interface KDRSelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  group?: string;
+}
+
 export const KDRInput: React.FC<
-  React.InputHTMLAttributes<HTMLInputElement> & BaseFieldProps
-> = ({ label, description, error, required, className = '', id, ...props }) => (
-  <div className="space-y-1">
-    {label && (
-      <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
-        {label} {required && <span className="text-rose-600">*</span>}
-      </label>
-    )}
-    <input
-      id={id}
-      {...props}
-      className={`w-full h-9 px-3 rounded-md border bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-        error
-          ? 'border-rose-300 focus:ring-rose-100'
-          : 'border-slate-200 focus:border-[#0062E3] focus:ring-blue-100'
-      } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
-    />
-    {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
-    {error && <p className="text-[11px] text-rose-600">{error}</p>}
-  </div>
-);
+  React.InputHTMLAttributes<HTMLInputElement> &
+    BaseFieldProps & {
+      uiSize?: 'xs' | 'sm' | 'md';
+    }
+> = ({ label, description, error, required, uiSize = 'md', className = '', id, ...props }) => {
+  const heightCls = uiSize === 'xs' ? 'h-7 px-2.5 text-[11px]' : uiSize === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-xs';
+  return (
+    <div className="space-y-1">
+      {label && (
+        <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
+          {label} {required && <span className="text-rose-600">*</span>}
+        </label>
+      )}
+      <input
+        id={id}
+        {...props}
+        className={`w-full ${heightCls} rounded-md border bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
+          error
+            ? 'border-rose-300 focus:ring-rose-100'
+            : 'border-slate-200 hover:border-slate-300 focus:border-[#0062E3] focus:ring-blue-100'
+        } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
+      />
+      {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
+      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+    </div>
+  );
+};
 
 export const KDRTextarea: React.FC<
   React.TextareaHTMLAttributes<HTMLTextAreaElement> & BaseFieldProps
@@ -47,38 +61,500 @@ export const KDRTextarea: React.FC<
       className={`w-full px-3 py-2 rounded-md border bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
         error
           ? 'border-rose-300 focus:ring-rose-100'
-          : 'border-slate-200 focus:border-[#0062E3] focus:ring-blue-100'
-      } ${className}`}
+          : 'border-slate-200 hover:border-slate-300 focus:border-[#0062E3] focus:ring-blue-100'
+      } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
     />
     {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
     {error && <p className="text-[11px] text-rose-600">{error}</p>}
   </div>
 );
 
-export const KDRSelect: React.FC<
-  React.SelectHTMLAttributes<HTMLSelectElement> & BaseFieldProps
-> = ({ label, description, error, required, className = '', children, id, ...props }) => (
-  <div className="space-y-1">
-    {label && (
-      <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
-        {label} {required && <span className="text-rose-600">*</span>}
-      </label>
-    )}
-    <select
-      id={id}
-      {...props}
-      className={`w-full h-9 px-2.5 rounded-md border bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 transition-colors ${
-        error
-          ? 'border-rose-300 focus:ring-rose-100'
-          : 'border-slate-200 focus:border-[#0062E3] focus:ring-blue-100'
-      } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
+function flattenNodeText(node: React.ReactNode): string {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(flattenNodeText).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return flattenNodeText(node.props.children);
+  }
+  return '';
+}
+
+function extractSelectOptions(children: React.ReactNode, currentGroup?: string): KDRSelectOption[] {
+  const result: KDRSelectOption[] = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === React.Fragment) {
+      const fragProps = child.props as { children?: React.ReactNode };
+      result.push(...extractSelectOptions(fragProps.children, currentGroup));
+      return;
+    }
+    if (typeof child.type === 'string' && child.type === 'optgroup') {
+      const grpProps = child.props as { label?: string; children?: React.ReactNode };
+      result.push(...extractSelectOptions(grpProps.children, grpProps.label || currentGroup));
+      return;
+    }
+    if (typeof child.type === 'string' && child.type === 'option') {
+      const optProps = child.props as React.OptionHTMLAttributes<HTMLOptionElement>;
+      const textLabel = flattenNodeText(optProps.children);
+      const val = optProps.value !== undefined ? String(optProps.value) : textLabel;
+      result.push({
+        value: val,
+        label: textLabel || val,
+        disabled: Boolean(optProps.disabled),
+        group: currentGroup,
+      });
+    }
+  });
+  return result;
+}
+
+export interface KDRSelectProps
+  extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
+  label?: string;
+  description?: string;
+  error?: string;
+  required?: boolean;
+  options?: KDRSelectOption[];
+  placeholder?: string;
+  searchable?: boolean;
+  uiSize?: 'xs' | 'sm' | 'md';
+  variant?: 'default' | 'pill';
+  dotClassName?: string;
+  menuWidth?: 'trigger' | 'auto';
+  containerClassName?: string;
+  onValueChange?: (value: string) => void;
+}
+
+export const KDRSelect: React.FC<KDRSelectProps> = ({
+  label,
+  description,
+  error,
+  required,
+  options: propOptions,
+  placeholder = 'Select an option...',
+  searchable,
+  uiSize = 'md',
+  variant = 'default',
+  dotClassName = '',
+  menuWidth = 'auto',
+  containerClassName = '',
+  className = '',
+  children,
+  id,
+  name,
+  value,
+  defaultValue,
+  disabled = false,
+  onChange,
+  onValueChange,
+  'aria-label': ariaLabel,
+  title,
+}) => {
+  const autoId = useId();
+  const fieldId = id || `kdr-select-${autoId}`;
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const parsedOptions = useMemo<KDRSelectOption[]>(() => {
+    if (propOptions && propOptions.length > 0) return propOptions;
+    return extractSelectOptions(children);
+  }, [propOptions, children]);
+
+  const [internalVal, setInternalVal] = useState<string>(() =>
+    defaultValue !== undefined ? String(defaultValue) : parsedOptions[0]?.value ?? ''
+  );
+
+  const isControlled = value !== undefined;
+  const currentValue = isControlled ? String(value) : internalVal;
+
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [highlightIdx, setHighlightIdx] = useState<number>(-1);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    openUpward: boolean;
+  }>({ top: 0, left: 0, width: 180, maxHeight: 260, openUpward: false });
+
+  const enableSearch = searchable ?? parsedOptions.length >= 10;
+
+  const filteredOptions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return parsedOptions;
+    return parsedOptions.filter(
+      (o) => o.label.toLowerCase().includes(q) || (o.group && o.group.toLowerCase().includes(q))
+    );
+  }, [parsedOptions, query]);
+
+  const selectedOption = useMemo(
+    () => parsedOptions.find((o) => o.value === currentValue) || null,
+    [parsedOptions, currentValue]
+  );
+
+  const updateMenuPosition = () => {
+    const btn = triggerRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUpward = spaceBelow < 210 && spaceAbove > spaceBelow;
+    const maxHeight = Math.min(280, Math.max(140, openUpward ? spaceAbove : spaceBelow));
+    const width = menuWidth === 'trigger' ? rect.width : Math.max(rect.width, 180);
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+    const top = openUpward ? Math.max(8, rect.top - 6) : rect.bottom + 6;
+    setCoords({ top, left, width, maxHeight, openUpward });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    updateMenuPosition();
+    setQuery('');
+    const selectedIdx = parsedOptions.findIndex((o) => o.value === currentValue && !o.disabled);
+    setHighlightIdx(selectedIdx >= 0 ? selectedIdx : parsedOptions.findIndex((o) => !o.disabled));
+
+    const handleScrollOrResize = () => updateMenuPosition();
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKey);
+
+    if (enableSearch) {
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open, enableSearch]);
+
+  const commitValue = (nextVal: string) => {
+    if (!isControlled) setInternalVal(nextVal);
+    onValueChange?.(nextVal);
+    if (onChange) {
+      const synthetic = {
+        target: { value: nextVal, name: name || '' },
+        currentTarget: { value: nextVal, name: name || '' },
+      } as unknown as React.ChangeEvent<HTMLSelectElement>;
+      onChange(synthetic);
+    }
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+    }
+    if (!open) return;
+
+    const enabledIndices = filteredOptions
+      .map((o, idx) => (!o.disabled ? idx : -1))
+      .filter((idx) => idx >= 0);
+
+    if (enabledIndices.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const pos = enabledIndices.indexOf(highlightIdx);
+      setHighlightIdx(enabledIndices[(pos + 1) % enabledIndices.length]);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const pos = enabledIndices.indexOf(highlightIdx);
+      setHighlightIdx(enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length]);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setHighlightIdx(enabledIndices[0]);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setHighlightIdx(enabledIndices[enabledIndices.length - 1]);
+    } else if (e.key === 'Enter' && highlightIdx >= 0 && filteredOptions[highlightIdx]) {
+      e.preventDefault();
+      const opt = filteredOptions[highlightIdx];
+      if (!opt.disabled) commitValue(opt.value);
+    }
+  };
+
+  const heightCls =
+    variant === 'pill'
+      ? uiSize === 'xs'
+        ? 'h-6 px-2 text-[11px] rounded-md'
+        : uiSize === 'sm'
+        ? 'h-7 px-2.5 text-[11px] rounded-md'
+        : 'h-8 px-3 text-xs rounded-md'
+      : uiSize === 'xs'
+      ? 'h-7 px-2 text-[11px] rounded-md'
+      : uiSize === 'sm'
+      ? 'h-8 px-2.5 text-xs rounded-md'
+      : 'h-9 px-3 text-xs rounded-md';
+
+  const hasGroups = useMemo(() => filteredOptions.some((o) => Boolean(o.group)), [filteredOptions]);
+
+  return (
+    <div className={`space-y-1 ${containerClassName}`}>
+      {label && (
+        <label htmlFor={fieldId} className="block text-[11px] font-medium text-slate-700">
+          {label} {required && <span className="text-rose-600">*</span>}
+        </label>
+      )}
+
+      <button
+        ref={triggerRef}
+        id={fieldId}
+        type="button"
+        disabled={disabled}
+        title={title}
+        aria-label={ariaLabel || label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={(e) => {
+          if (variant === 'pill') e.stopPropagation();
+          if (!disabled) setOpen((v) => !v);
+        }}
+        onKeyDown={handleTriggerKeyDown}
+        className={`${variant === 'pill' ? 'inline-flex w-auto' : 'flex w-full'} ${heightCls} border text-left items-center justify-between gap-1.5 transition-all cursor-pointer focus:outline-none ${
+          variant === 'pill'
+            ? className || 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+            : `bg-white ${
+                error
+                  ? 'border-rose-300 focus:ring-2 focus:ring-rose-100'
+                  : open
+                  ? 'border-[#0062E3] ring-2 ring-blue-100'
+                  : 'border-slate-200 hover:border-slate-300 focus-visible:border-[#0062E3] focus-visible:ring-2 focus-visible:ring-blue-100'
+              } ${className}`
+        } disabled:opacity-55 disabled:cursor-not-allowed`}
+      >
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          {dotClassName && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClassName}`} />}
+          <span
+            className={`truncate ${
+              variant === 'pill'
+                ? 'font-medium'
+                : selectedOption
+                ? 'text-slate-900 font-medium'
+                : 'text-slate-400'
+            }`}
+          >
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
+        </span>
+        <ChevronDown
+          className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+            variant === 'pill' ? 'opacity-70' : 'text-slate-400'
+          } ${open ? 'rotate-180 text-[#0062E3]' : ''}`}
+        />
+      </button>
+
+      {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
+      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+
+      {open &&
+        !disabled &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            data-kdr-portal="select"
+            role="listbox"
+            onClick={(e) => e.stopPropagation()}
+            aria-labelledby={fieldId}
+            style={{
+              position: 'fixed',
+              top: coords.top,
+              left: coords.left,
+              minWidth: coords.width,
+              maxWidth: 'min(380px, calc(100vw - 16px))',
+              transform: coords.openUpward ? 'translateY(-100%)' : undefined,
+            }}
+            className="z-[120] rounded-xl border border-slate-200/95 bg-white shadow-xl shadow-slate-900/12 overflow-hidden flex flex-col"
+          >
+            {enableSearch && (
+              <div className="p-1.5 border-b border-slate-100 bg-slate-50/70">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setHighlightIdx(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setHighlightIdx((i) => Math.min(filteredOptions.length - 1, i + 1));
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setHighlightIdx((i) => Math.max(0, i - 1));
+                      } else if (e.key === 'Enter' && filteredOptions[highlightIdx] && !filteredOptions[highlightIdx].disabled) {
+                        e.preventDefault();
+                        commitValue(filteredOptions[highlightIdx].value);
+                      }
+                    }}
+                    placeholder="Filter options..."
+                    className="w-full h-7 pl-7 pr-2 rounded-md border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0062E3]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div
+              className="overflow-y-auto py-1 px-1 space-y-0.5"
+              style={{ maxHeight: coords.maxHeight }}
+            >
+              {filteredOptions.length === 0 ? (
+                <div className="px-3 py-4 text-center text-[11px] text-slate-400">
+                  No matching options
+                </div>
+              ) : (
+                filteredOptions.map((opt, idx) => {
+                  const isSelected = opt.value === currentValue;
+                  const isHighlighted = idx === highlightIdx;
+                  const showGroupHeader =
+                    hasGroups &&
+                    opt.group &&
+                    (idx === 0 || filteredOptions[idx - 1]?.group !== opt.group);
+
+                  return (
+                    <React.Fragment key={`${opt.value}-${idx}`}>
+                      {showGroupHeader && (
+                        <div className="px-2.5 pt-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                          {opt.group}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        disabled={opt.disabled}
+                        onMouseEnter={() => !opt.disabled && setHighlightIdx(idx)}
+                        onClick={() => !opt.disabled && commitValue(opt.value)}
+                        className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                          opt.disabled
+                            ? 'opacity-45 cursor-not-allowed text-slate-400'
+                            : isSelected
+                            ? 'bg-blue-50 text-[#0062E3] font-semibold'
+                            : isHighlighted
+                            ? 'bg-slate-100 text-slate-900'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="truncate">{opt.label}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#0062E3] shrink-0" />}
+                      </button>
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+};
+
+export const KDRCheckbox: React.FC<{
+  checked: boolean;
+  onChange: (val: boolean) => void;
+  indeterminate?: boolean;
+  label?: React.ReactNode;
+  description?: string;
+  disabled?: boolean;
+  size?: 'sm' | 'md';
+  className?: string;
+  'aria-label'?: string;
+  onClick?: (e: React.MouseEvent) => void;
+}> = ({
+  checked,
+  onChange,
+  indeterminate = false,
+  label,
+  description,
+  disabled = false,
+  size = 'md',
+  className = '',
+  'aria-label': ariaLabel,
+  onClick,
+}) => {
+  const boxDim = size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4';
+  const iconDim = size === 'sm' ? 'w-2.5 h-2.5' : 'w-3 h-3';
+  const active = checked || indeterminate;
+
+  const boxButton = (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={indeterminate ? 'mixed' : checked}
+      aria-label={ariaLabel || (typeof label === 'string' ? label : 'Toggle selection')}
+      disabled={disabled}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!disabled) onChange(!checked);
+      }}
+      className={`${boxDim} shrink-0 rounded-[4px] border inline-flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0062E3] focus-visible:ring-offset-1 ${
+        active
+          ? 'bg-[#0062E3] border-[#0062E3] text-white shadow-2xs'
+          : 'bg-white border-slate-300 hover:border-[#0062E3]'
+      } ${disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'} ${!label ? className : ''}`}
     >
-      {children}
-    </select>
-    {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
-    {error && <p className="text-[11px] text-rose-600">{error}</p>}
-  </div>
-);
+      {indeterminate ? (
+        <Minus className={iconDim} strokeWidth={3} />
+      ) : checked ? (
+        <Check className={iconDim} strokeWidth={3} />
+      ) : null}
+    </button>
+  );
+
+  if (!label && !description) {
+    return boxButton;
+  }
+
+  return (
+    <label
+      onClick={(e) => {
+        if ((e.target as HTMLElement).tagName.toLowerCase() === 'button') return;
+        e.preventDefault();
+        onClick?.(e);
+        if (!disabled) onChange(!checked);
+      }}
+      className={`inline-flex items-start gap-2 select-none ${
+        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+      } ${className}`}
+    >
+      <span className="pt-0.5 flex items-center">{boxButton}</span>
+      <span className="text-xs leading-snug">
+        {label && <span className="font-medium text-slate-700 block">{label}</span>}
+        {description && <span className="text-[11px] text-slate-500 block">{description}</span>}
+      </span>
+    </label>
+  );
+};
 
 export const KDRSwitch: React.FC<{
   checked: boolean;
@@ -94,7 +570,7 @@ export const KDRSwitch: React.FC<{
       aria-checked={checked}
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-blue-200 ${
+      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 ${
         checked ? 'bg-[#0062E3]' : 'bg-slate-200'
       }`}
     >

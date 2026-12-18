@@ -16,7 +16,6 @@ export interface PanelUser {
     | 'marketing_executive'
     | 'sales_manager'
     | 'sales_executive'
-    | 'mail_admin'
     | 'viewer'
     | (string & {});
   mfa_enabled: boolean;

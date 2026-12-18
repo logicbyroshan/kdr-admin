@@ -248,7 +248,7 @@ export const HomepagePage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
   const showEditor = isCreating || Boolean(selected);
 
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
       {!embedded ? (
         <PageHeader
           title="Homepage Sections"
@@ -282,13 +282,13 @@ export const HomepagePage: React.FC<{ embedded?: boolean }> = ({ embedded = fals
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <PanelCard className={showEditor ? 'xl:col-span-5 overflow-hidden' : 'xl:col-span-12 overflow-hidden'}>
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
+        <PanelCard className={showEditor ? 'lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-y-auto' : 'lg:col-span-12 lg:h-full lg:min-h-0 lg:overflow-y-auto'}>
           <DataTable data={sections} columns={columns} isLoading={isLoading} onRowClick={openSection} pageSize={15} />
         </PanelCard>
 
         {showEditor && (
-          <PanelCard className="xl:col-span-7 xl:sticky xl:top-20 p-5 space-y-4">
+          <PanelCard className="lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
                 <span className="font-mono text-[11px] uppercase text-[#0062E3]">

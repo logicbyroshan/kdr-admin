@@ -3,6 +3,7 @@ from django.utils import timezone
 from apps.core.models import SiteSettings
 from apps.products.models import Product
 from apps.services.models import Service
+from apps.tools.models import Tool
 from .models import (
     BlogArticle,
     ContentRevision,
@@ -113,6 +114,37 @@ def build_revision_snapshot(obj) -> dict:
             'icon_name': obj.icon_name,
             'display_order': obj.display_order,
             'is_active': obj.is_active,
+        }
+    if isinstance(obj, Tool):
+        return obj.draft_payload or {
+            'name': obj.name,
+            'role': obj.role,
+            'tagline': obj.tagline,
+            'badge': obj.badge,
+            'status': obj.status,
+            'accent_color': obj.accent_color,
+            'logo_url': obj.logo_url,
+            'starting_price': obj.starting_price,
+            'platform': obj.platform,
+            'audience': obj.audience,
+            'short_description': obj.short_description,
+            'long_description': obj.long_description,
+            'license_name': obj.license_name,
+            'license_price': obj.license_price,
+            'license_price_display': obj.license_price_display,
+            'license_billing_period': obj.license_billing_period,
+            'license_tagline': obj.license_tagline,
+            'license_features': obj.license_features,
+            'stats': obj.stats,
+            'workflow_headline': obj.workflow_headline,
+            'workflow_subheadline': obj.workflow_subheadline,
+            'workflow_steps': obj.workflow_steps,
+            'key_highlights': obj.key_highlights,
+            'features': obj.features,
+            'system_requirements': obj.system_requirements,
+            'faqs': obj.faqs,
+            'display_order': obj.display_order,
+            'is_published': obj.is_published,
         }
     if isinstance(obj, SiteSettings):
         return obj.draft_payload or {

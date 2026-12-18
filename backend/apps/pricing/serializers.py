@@ -4,6 +4,7 @@ from .models import PricingPlan
 
 class PricingPlanSerializer(serializers.ModelSerializer):
     product_name = serializers.ReadOnlyField(source='product.name')
+    tool_name = serializers.ReadOnlyField(source='tool.name')
     feature_list = serializers.SerializerMethodField()
 
     class Meta:
@@ -12,6 +13,9 @@ class PricingPlanSerializer(serializers.ModelSerializer):
             'id',
             'product',
             'product_name',
+            'tool',
+            'tool_name',
+            'scope',
             'name',
             'price',
             'billing_period',

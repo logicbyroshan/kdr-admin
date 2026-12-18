@@ -8,19 +8,25 @@ import {
   BookOpen,
   FileText,
   Globe,
-  Image as ImageIcon,
   Layers,
   Package,
   Shield,
 } from 'lucide-react';
 import { panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import {
+  ColumnDistributionChart,
+  PipelineDonutChart,
+  TrendAreaBarChart,
+} from '../components/analytics/ModernCharts';
 import { PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface DashboardData {
   counts: {
     products_published: number;
     products_total: number;
+    tools_published?: number;
+    tools_total?: number;
     services_active: number;
     pages_published: number;
     pages_draft: number;
@@ -28,6 +34,8 @@ interface DashboardData {
     articles_draft: number;
     homepage_published: number;
     media_assets: number;
+    testimonials_published?: number;
+    pricing_plans?: number;
     seo_configs: number;
     conversion_widgets: number;
     enquiries_new: number;
@@ -36,8 +44,11 @@ interface DashboardData {
   lead_status_breakdown: Record<string, number>;
   analytics?: {
     total_enquiries?: number;
+    avg_engagement_score?: number;
+    conversion_rate?: number;
     top_source_pages?: Array<{ source_page: string; total: number; avg_score: number | null }>;
     by_interest?: Array<{ enquiry_type: string; total: number }>;
+    daily_trend?: Array<{ date: string; label: string; total: number }>;
   };
   recent_leads: Array<{
     id: number;
@@ -80,10 +91,24 @@ export const DashboardPage: React.FC = () => {
 
   const c = data.counts;
   const interests = data.analytics?.by_interest || [];
-  const sources = data.analytics?.top_source_pages || [];
-  const statuses = Object.entries(data.lead_status_breakdown || {});
-  const maxInterest = Math.max(1, ...interests.map((i) => i.total));
-  const maxSource = Math.max(1, ...sources.map((s) => s.total));
+  const dailyTrend = data.analytics?.daily_trend || [];
+  const statusBreakdown = data.lead_status_breakdown || {};
+
+  const snapshotColumns = interests.slice(0, 5).map((item, idx) => ({
+    key: item.enquiry_type,
+    label: item.enquiry_type.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()),
+    value: item.total,
+    color: ['#0062E3', '#0EA5E9', '#6366F1', '#10B981', '#F59E0B'][idx % 5],
+  }));
+
+  const snapshotDonutSlices = [
+    { key: 'converted', label: 'Converted', value: statusBreakdown.converted || 0, color: '#10B981' },
+    { key: 'proposal_sent', label: 'Proposal Sent', value: statusBreakdown.proposal_sent || 0, color: '#8B5CF6' },
+    { key: 'qualified', label: 'Qualified', value: statusBreakdown.qualified || 0, color: '#0062E3' },
+    { key: 'contacted', label: 'Contacted', value: statusBreakdown.contacted || 0, color: '#0EA5E9' },
+    { key: 'new', label: 'New', value: statusBreakdown.new || 0, color: '#F59E0B' },
+    { key: 'lost', label: 'Lost', value: statusBreakdown.lost || 0, color: '#F43F5E' },
+  ].filter((s) => s.value > 0);
 
   const statTiles = [
     {
@@ -95,9 +120,9 @@ export const DashboardPage: React.FC = () => {
       show: can('cms.view'),
     },
     {
-      label: 'Products & Services',
-      value: `${c.products_published}/${c.products_total} · ${c.services_active}`,
-      sub: 'Live offerings',
+      label: 'Products, Tools & Services',
+      value: `${c.products_published}/${c.tools_published ?? 0}/${c.services_active}`,
+      sub: 'Products · Tools · Services',
       to: '/products',
       icon: Package,
       show: can('cms.view'),
@@ -119,14 +144,6 @@ export const DashboardPage: React.FC = () => {
       show: can('leads.view'),
     },
     {
-      label: 'Media Library',
-      value: c.media_assets,
-      sub: 'Assets indexed',
-      to: '/media',
-      icon: ImageIcon,
-      show: can('media.view'),
-    },
-    {
       label: 'SEO & Conversion',
       value: c.seo_configs,
       sub: `${c.conversion_widgets} active CTAs`,
@@ -137,7 +154,7 @@ export const DashboardPage: React.FC = () => {
   ].filter((t) => t.show);
 
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs font-medium text-slate-600">
           Welcome back, <strong className="text-slate-900">{user?.first_name || user?.username}</strong>
@@ -174,7 +191,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Compact Balanced KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
         {statTiles.map((tile) => {
           const Icon = tile.icon;
           return (
@@ -207,6 +224,16 @@ export const DashboardPage: React.FC = () => {
             <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 tabular-nums">
               {data.analytics?.total_enquiries ?? 0} total enquiries
             </span>
+            {typeof data.analytics?.conversion_rate === 'number' && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 tabular-nums">
+                {data.analytics.conversion_rate}% conv.
+              </span>
+            )}
+            {typeof data.analytics?.avg_engagement_score === 'number' && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#0062E3] tabular-nums">
+                avg score {data.analytics.avg_engagement_score}
+              </span>
+            )}
           </div>
           <Link
             to="/analytics"
@@ -217,75 +244,39 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100">
-          <div className="p-3.5 space-y-2 text-xs">
-            <span className="text-[11px] font-semibold text-slate-600 block">Enquiries by Interest</span>
-            {interests.length === 0 ? (
-              <p className="text-[11px] text-slate-400 py-1">No interest metrics yet.</p>
-            ) : (
-              interests.slice(0, 3).map((item) => (
-                <div key={item.enquiry_type} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-700 capitalize">{item.enquiry_type.replace(/_/g, ' ')}</span>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">{item.total}</span>
-                  </div>
-                  <div className="h-1 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#0062E3]"
-                      style={{ width: `${Math.round((item.total / maxInterest) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+          <div className="lg:col-span-5 p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-slate-600">14-Day Enquiry Velocity</span>
+              <span className="font-mono text-slate-400">Daily Inbound</span>
+            </div>
+            <TrendAreaBarChart data={dailyTrend} mode="area" chartHeight={170} />
           </div>
 
-          <div className="p-3.5 space-y-2 text-xs">
-            <span className="text-[11px] font-semibold text-slate-600 block">Top Converting Pages</span>
-            {sources.length === 0 ? (
-              <p className="text-[11px] text-slate-400 py-1">No page attribution data yet.</p>
-            ) : (
-              sources.slice(0, 3).map((src) => (
-                <div key={src.source_page} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-mono text-slate-700 truncate">{src.source_page || '/'}</span>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums shrink-0">
-                      {src.total}
-                    </span>
-                  </div>
-                  <div className="h-1 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-emerald-500"
-                      style={{ width: `${Math.round((src.total / maxSource) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
+          <div className="lg:col-span-3 p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-slate-600">Demand by Interest</span>
+              <span className="font-mono text-slate-400">Top {snapshotColumns.length}</span>
+            </div>
+            <ColumnDistributionChart data={snapshotColumns} height={170} />
           </div>
 
-          <div className="p-3.5 space-y-2 text-xs">
-            <span className="text-[11px] font-semibold text-slate-600 block">Lead Pipeline Breakdown</span>
-            {statuses.length === 0 ? (
-              <p className="text-[11px] text-slate-400 py-1">Pipeline stages will appear here.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2 pt-0.5">
-                {statuses.map(([st, total]) => (
-                  <div
-                    key={st}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-slate-200 bg-slate-50/70"
-                  >
-                    <StatusBadge status={st} />
-                    <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">{total}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="lg:col-span-4 p-4 space-y-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-slate-600">Lead Pipeline Mix</span>
+              <span className="font-mono text-slate-400">Hover ring</span>
+            </div>
+            <PipelineDonutChart
+              slices={snapshotDonutSlices}
+              centerHeadline={`${data.analytics?.conversion_rate ?? 0}%`}
+              centerSublabel="Win Rate"
+              compact
+            />
           </div>
         </div>
       </PanelCard>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {can('leads.view') && (
           <PanelCard className="lg:col-span-6 overflow-hidden">
             <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">

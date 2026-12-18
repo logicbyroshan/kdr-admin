@@ -6,12 +6,13 @@ from apps.portfolio.models import PortfolioProject
 from apps.pricing.models import PricingPlan
 from apps.products.models import Product, ProductFeature, ProductScreenshot
 from apps.services.models import Service, ServiceBenefit
+from apps.testimonials.models import Testimonial
+from apps.tools.models import Tool
 from .models import (
     BlogArticle,
     BlogCategory,
     ContentRevision,
     ConversionWidget,
-    EmailTemplate,
     HomepageSection,
     MediaAsset,
     NavigationItem,
@@ -355,6 +356,9 @@ class PanelProductSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+    def validate_product_url(self, value):
+        return validate_safe_url(value)
+
 
 class PanelServiceBenefitSerializer(serializers.ModelSerializer):
     class Meta:
@@ -385,6 +389,7 @@ class PanelServiceSerializer(serializers.ModelSerializer):
 
 class PanelPricingPlanSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source='product.name', read_only=True)
+    tool_name = serializers.CharField(source='tool.name', read_only=True)
 
     class Meta:
         model = PricingPlan
@@ -392,6 +397,9 @@ class PanelPricingPlanSerializer(serializers.ModelSerializer):
             'id',
             'product',
             'product_name',
+            'tool',
+            'tool_name',
+            'scope',
             'name',
             'price',
             'billing_period',
@@ -435,6 +443,86 @@ class PanelPortfolioSerializer(serializers.ModelSerializer):
             'created_at',
         ]
 
+    def validate_project_url(self, value):
+        return validate_safe_url(value)
+
+
+class PanelToolSerializer(serializers.ModelSerializer):
+    license = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Tool
+        fields = [
+            'id',
+            'name',
+            'slug',
+            'role',
+            'tagline',
+            'badge',
+            'status',
+            'accent_color',
+            'logo',
+            'logo_url',
+            'starting_price',
+            'platform',
+            'audience',
+            'short_description',
+            'long_description',
+            'license',
+            'license_name',
+            'license_price',
+            'license_price_display',
+            'license_billing_period',
+            'license_tagline',
+            'license_features',
+            'stats',
+            'workflow_headline',
+            'workflow_subheadline',
+            'workflow_steps',
+            'key_highlights',
+            'features',
+            'system_requirements',
+            'faqs',
+            'display_order',
+            'is_published',
+            'draft_payload',
+            'created_at',
+            'updated_at',
+        ]
+
+    def get_license(self, obj):
+        return {
+            'name': obj.license_name,
+            'price': obj.license_price,
+            'price_display': obj.license_price_display,
+            'billing_period': obj.license_billing_period,
+            'tagline': obj.license_tagline,
+            'features': obj.license_features or [],
+        }
+
+    def validate_logo_url(self, value):
+        return validate_safe_url(value)
+
+
+class PanelTestimonialSerializer(serializers.ModelSerializer):
+    related_product_name = serializers.CharField(source='related_product.name', read_only=True)
+
+    class Meta:
+        model = Testimonial
+        fields = [
+            'id',
+            'customer_name',
+            'designation',
+            'company',
+            'testimonial_text',
+            'image',
+            'related_product',
+            'related_product_name',
+            'display_order',
+            'is_published',
+            'created_at',
+        ]
+
 
 class PanelStatisticSerializer(serializers.ModelSerializer):
     class Meta:
@@ -449,11 +537,14 @@ class PanelTrustedClientSerializer(serializers.ModelSerializer):
 
 
 class PanelSiteSettingsSerializer(serializers.ModelSerializer):
+    site_name = serializers.ReadOnlyField(source='company_name')
+
     class Meta:
         model = SiteSettings
         fields = [
             'id',
             'company_name',
+            'site_name',
             'tagline',
             'hero_headline',
             'hero_subheadline',
@@ -522,31 +613,5 @@ class PanelLeadSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-
-
-class EmailTemplateSerializer(serializers.ModelSerializer):
-    template_type_display = serializers.CharField(source='get_template_type_display', read_only=True)
-
-    class Meta:
-        model = EmailTemplate
-        fields = [
-            'id',
-            'name',
-            'template_key',
-            'template_type',
-            'template_type_display',
-            'subject',
-            'body_text',
-            'body_html',
-            'is_active',
-            'created_at',
-            'updated_at',
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
-
-    def validate_body_html(self, value):
-        from apps.mail.services import sanitize_email_html
-
-        return sanitize_email_html(value)
 
 

@@ -88,6 +88,7 @@ class HomepageSection(models.Model):
         ('about', 'About & Engineering Philosophy'),
         ('products', 'Products Showcase Section'),
         ('services', 'Services Section'),
+        ('tools', 'Tools Suite Section'),
         ('statistics', 'Impact Statistics Section'),
         ('portfolio', 'Portfolio Showcase Section'),
         ('pricing', 'Pricing Plans Section'),
@@ -121,12 +122,17 @@ class HomepageSection(models.Model):
 class Page(models.Model):
     PROTECTED_SYSTEM_SLUGS = {
         'home',
+        'about',
+        'careers',
         'products',
         'services',
+        'tools',
         'portfolio',
         'blog',
         'privacy',
         'terms',
+        'cookies',
+        'refund-policy',
     }
 
     title = models.CharField(max_length=180)
@@ -164,6 +170,8 @@ class NavigationItem(models.Model):
     LOCATION_CHOICES = [
         ('header', 'Primary Header Nav'),
         ('header_products', 'Header Products Dropdown'),
+        ('header_services', 'Header Services Dropdown'),
+        ('header_tools', 'Header Tools Dropdown'),
         ('footer_products', 'Footer — Products'),
         ('footer_services', 'Footer — Services'),
         ('footer_tools', 'Footer — Tools'),
@@ -391,42 +399,5 @@ class PreviewToken(models.Model):
         digest = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
         obj = cls.objects.filter(token_hash=digest, expires_at__gt=timezone.now()).first()
         return obj
-
-
-class EmailTemplate(models.Model):
-    TEMPLATE_TYPES = [
-        ('enquiry_ack', 'Enquiry Acknowledgement'),
-        ('contact_confirm', 'Contact Confirmation'),
-        ('demo_request', 'Demo Request Schedule'),
-        ('admin_notify', 'Admin Lead Notification'),
-        ('transactional', 'Transactional / Custom Template'),
-    ]
-
-    name = models.CharField(max_length=150)
-    template_key = models.SlugField(max_length=80, unique=True)
-    template_type = models.CharField(
-        max_length=40,
-        choices=TEMPLATE_TYPES,
-        default='enquiry_ack',
-        db_index=True,
-    )
-    subject = models.CharField(max_length=255)
-    body_text = models.TextField(
-        help_text='Plaintext template supporting placeholder variables e.g. {{full_name}}, {{email}}, {{product_interest}}, {{lead_id}}'
-    )
-    body_html = models.TextField(
-        blank=True,
-        default='',
-        help_text='HTML version for rich email presentation',
-    )
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ['name', 'id']
-
-    def __str__(self) -> str:
-        return f'{self.name} [{self.template_key}]'
 
 

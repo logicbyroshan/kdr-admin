@@ -16,11 +16,6 @@ export default defineConfig({
       '/media': {
         target: process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000',
         changeOrigin: true,
-        bypass(req) {
-          if (req.url === '/media' || req.url === '/media/' || req.url?.startsWith('/media?')) {
-            return '/index.html';
-          }
-        },
       },
     },
   },
@@ -36,11 +31,6 @@ export default defineConfig({
       '/media': {
         target: process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000',
         changeOrigin: true,
-        bypass(req) {
-          if (req.url === '/media' || req.url === '/media/' || req.url?.startsWith('/media?')) {
-            return '/index.html';
-          }
-        },
       },
     },
   },

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -6,6 +7,7 @@ import {
   Clock,
   X,
 } from 'lucide-react';
+import { KDRSelect } from './FormControls';
 
 export interface CalendarEventItem {
   id: string;
@@ -53,6 +55,7 @@ interface KDRDateTimePickerProps {
   disabled?: boolean;
   error?: string;
   required?: boolean;
+  uiSize?: 'xs' | 'sm' | 'md';
 }
 
 export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
@@ -68,11 +71,18 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
   disabled = false,
   error,
   required = false,
+  uiSize = 'md',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const parsed = useMemo(() => parseIsoOrNull(value), [value]);
 
   const [open, setOpen] = useState(false);
+  const [popPos, setPopPos] = useState<{ top: number; left: number; openUp: boolean }>({
+    top: 0,
+    left: 0,
+    openUp: false,
+  });
   const [viewDate, setViewDate] = useState<Date>(() => parsed || new Date());
   const [selectedDay, setSelectedDay] = useState<Date | null>(() => parsed);
   const [hours24, setHours24] = useState<number>(() => (parsed ? parsed.getHours() : 10));
@@ -89,20 +99,37 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
     }
   }, [value, parsed]);
 
+  const recalcPopPos = () => {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < 320 && spaceAbove > spaceBelow;
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - 322);
+    const top = openUp ? Math.max(8, rect.top - 6) : rect.bottom + 6;
+    setPopPos({ top, left, openUp });
+  };
+
   useEffect(() => {
+    if (!open) return;
+    recalcPopPos();
     const onDocClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const target = e.target as Element | null;
+      if (target?.closest('[data-kdr-portal="select"]')) return;
+      if (containerRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    if (open) {
-      document.addEventListener('mousedown', onDocClick);
-      document.addEventListener('keydown', onKey);
-    }
+    window.addEventListener('resize', recalcPopPos);
+    window.addEventListener('scroll', recalcPopPos, true);
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
     return () => {
+      window.removeEventListener('resize', recalcPopPos);
+      window.removeEventListener('scroll', recalcPopPos, true);
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
@@ -183,7 +210,9 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
           type="button"
           disabled={disabled}
           onClick={() => setOpen((v) => !v)}
-          className={`flex-1 flex items-center justify-between gap-2 px-3 py-1.5 rounded-md border bg-white text-left transition-colors ${
+          className={`flex-1 ${
+            uiSize === 'xs' ? 'h-7 px-2.5 text-[11px]' : uiSize === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-xs'
+          } flex items-center justify-between gap-2 rounded-md border bg-white text-left transition-colors ${
             error
               ? 'border-rose-300 focus:ring-2 focus:ring-rose-200'
               : 'border-slate-200 hover:border-slate-300 focus:border-[#0062E3] focus:outline-none'
@@ -219,187 +248,262 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
       </div>
       {error && <p className="text-[11px] text-rose-600 mt-1">{error}</p>}
 
-      {open && !disabled && (
-        <div className="absolute z-50 mt-1.5 w-[310px] rounded-xl border border-slate-200 bg-white shadow-xl p-3 space-y-3">
-          {/* Month / Year Controls */}
-          <div className="flex items-center justify-between gap-1">
-            <button
-              type="button"
-              onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
-              className="p-1.5 rounded hover:bg-slate-100 text-slate-600"
-              aria-label="Previous Month"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div className="flex items-center gap-1">
-              <select
-                value={viewDate.getMonth()}
-                onChange={(e) => setViewDate(new Date(viewDate.getFullYear(), Number(e.target.value), 1))}
-                className="px-1.5 py-0.5 rounded border border-slate-200 text-xs font-semibold text-slate-800 bg-white"
+      {open &&
+        !disabled &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            data-kdr-portal="calendar"
+            style={{
+              position: 'fixed',
+              top: popPos.top,
+              left: popPos.left,
+              transform: popPos.openUp ? 'translateY(-100%)' : undefined,
+            }}
+            className="z-[110] w-[310px] rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-900/12 p-3 space-y-3"
+          >
+            {/* Month / Year Controls */}
+            <div className="flex items-center justify-between gap-1">
+              <button
+                type="button"
+                onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))}
+                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600"
+                aria-label="Previous Month"
               >
-                {MONTHS.map((m, i) => (
-                  <option key={m} value={i}>{m}</option>
-                ))}
-              </select>
-              <select
-                value={viewDate.getFullYear()}
-                onChange={(e) => setViewDate(new Date(Number(e.target.value), viewDate.getMonth(), 1))}
-                className="px-1.5 py-0.5 rounded border border-slate-200 text-xs font-semibold text-slate-800 bg-white"
-              >
-                {Array.from({ length: 10 }, (_, idx) => new Date().getFullYear() - 2 + idx).map((yr) => (
-                  <option key={yr} value={yr}>{yr}</option>
-                ))}
-              </select>
-            </div>
+                <ChevronLeft className="w-4 h-4" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))}
-              className="p-1.5 rounded hover:bg-slate-100 text-slate-600"
-              aria-label="Next Month"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Weekday Headers */}
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400">
-            {WEEKDAYS.map((w) => (
-              <div key={w}>{w}</div>
-            ))}
-          </div>
-
-          {/* Day Cells */}
-          <div className="grid grid-cols-7 gap-1">
-            {daysGrid.map(({ date, inMonth }, idx) => {
-              const isSelected = Boolean(selectedDay && sameDay(date, selectedDay));
-              const isToday = sameDay(date, new Date());
-              const dayDisabled = isDisabledDay(date);
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={dayDisabled}
-                  onClick={() => {
-                    setSelectedDay(date);
-                    commitDate(date, hours24, minutes);
-                  }}
-                  className={`h-8 rounded-md text-xs transition-colors flex items-center justify-center ${
-                    dayDisabled
-                      ? 'text-slate-300 cursor-not-allowed'
-                      : isSelected
-                      ? 'bg-[#0062E3] text-white font-semibold'
-                      : isToday
-                      ? 'border border-[#0062E3] text-[#0062E3] font-semibold hover:bg-blue-50'
-                      : inMonth
-                      ? 'text-slate-800 hover:bg-slate-100'
-                      : 'text-slate-400 hover:bg-slate-50'
-                  }`}
+              <div className="flex items-center gap-1.5">
+                <KDRSelect
+                  uiSize="xs"
+                  searchable={false}
+                  containerClassName="w-[104px]"
+                  value={String(viewDate.getMonth())}
+                  onValueChange={(val) =>
+                    setViewDate(new Date(viewDate.getFullYear(), Number(val), 1))
+                  }
                 >
-                  {date.getDate()}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Time Picker Row */}
-          {includeTime && (
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
-                <Clock className="w-3.5 h-3.5 text-slate-400" /> Time
-              </span>
-              <div className="flex items-center gap-1">
-                <select
-                  value={use24Hour ? hours24 : displayHour12}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    let nextH = val;
-                    if (!use24Hour) {
-                      nextH = periodAmPm === 'PM' ? (val === 12 ? 12 : val + 12) : val === 12 ? 0 : val;
-                    }
-                    setHours24(nextH);
-                    if (selectedDay) commitDate(selectedDay, nextH, minutes);
-                  }}
-                  className="px-2 py-1 rounded border border-slate-200 bg-white text-xs font-mono"
+                  {MONTHS.map((m, i) => (
+                    <option key={m} value={String(i)}>
+                      {m}
+                    </option>
+                  ))}
+                </KDRSelect>
+                <KDRSelect
+                  uiSize="xs"
+                  searchable={false}
+                  containerClassName="w-[74px]"
+                  value={String(viewDate.getFullYear())}
+                  onValueChange={(val) =>
+                    setViewDate(new Date(Number(val), viewDate.getMonth(), 1))
+                  }
                 >
-                  {(use24Hour ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i + 1)).map(
-                    (h) => (
-                      <option key={h} value={h}>{String(h).padStart(2, '0')}</option>
+                  {Array.from({ length: 10 }, (_, idx) => new Date().getFullYear() - 2 + idx).map(
+                    (yr) => (
+                      <option key={yr} value={String(yr)}>
+                        {yr}
+                      </option>
                     )
                   )}
-                </select>
-                <span>:</span>
-                <select
-                  value={minutes}
-                  onChange={(e) => {
-                    const m = Number(e.target.value);
-                    setMinutes(m);
-                    if (selectedDay) commitDate(selectedDay, hours24, m);
-                  }}
-                  className="px-2 py-1 rounded border border-slate-200 bg-white text-xs font-mono"
-                >
-                  {[0, 5, 10, 15, 20, 30, 40, 45, 50, 55].map((m) => (
-                    <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
-                  ))}
-                </select>
-                {!use24Hour && (
+                </KDRSelect>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1))}
+                className="p-1.5 rounded-md hover:bg-slate-100 text-slate-600"
+                aria-label="Next Month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Weekday Headers */}
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400">
+              {WEEKDAYS.map((w) => (
+                <div key={w}>{w}</div>
+              ))}
+            </div>
+
+            {/* Day Cells */}
+            <div className="grid grid-cols-7 gap-1">
+              {daysGrid.map(({ date, inMonth }, idx) => {
+                const isSelected = Boolean(selectedDay && sameDay(date, selectedDay));
+                const isToday = sameDay(date, new Date());
+                const dayDisabled = isDisabledDay(date);
+                return (
                   <button
+                    key={idx}
                     type="button"
+                    disabled={dayDisabled}
                     onClick={() => {
-                      const nextH = hours24 >= 12 ? hours24 - 12 : hours24 + 12;
+                      setSelectedDay(date);
+                      commitDate(date, hours24, minutes);
+                    }}
+                    className={`h-8 rounded-md text-xs transition-colors flex items-center justify-center ${
+                      dayDisabled
+                        ? 'text-slate-300 cursor-not-allowed'
+                        : isSelected
+                        ? 'bg-[#0062E3] text-white font-semibold'
+                        : isToday
+                        ? 'border border-[#0062E3] text-[#0062E3] font-semibold hover:bg-blue-50'
+                        : inMonth
+                        ? 'text-slate-800 hover:bg-slate-100'
+                        : 'text-slate-400 hover:bg-slate-50'
+                    }`}
+                  >
+                    {date.getDate()}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Time Picker Row */}
+            {includeTime && (
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                  <Clock className="w-3.5 h-3.5 text-slate-400" /> Time
+                </span>
+                <div className="flex items-center gap-1">
+                  <KDRSelect
+                    uiSize="xs"
+                    searchable={false}
+                    containerClassName="w-[58px]"
+                    className="font-mono"
+                    value={String(use24Hour ? hours24 : displayHour12)}
+                    onValueChange={(v) => {
+                      const val = Number(v);
+                      let nextH = val;
+                      if (!use24Hour) {
+                        nextH =
+                          periodAmPm === 'PM'
+                            ? val === 12
+                              ? 12
+                              : val + 12
+                            : val === 12
+                            ? 0
+                            : val;
+                      }
                       setHours24(nextH);
                       if (selectedDay) commitDate(selectedDay, nextH, minutes);
                     }}
-                    className="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold"
                   >
-                    {periodAmPm}
-                  </button>
-                )}
+                    {(use24Hour
+                      ? Array.from({ length: 24 }, (_, i) => i)
+                      : Array.from({ length: 12 }, (_, i) => i + 1)
+                    ).map((h) => (
+                      <option key={h} value={String(h)}>
+                        {String(h).padStart(2, '0')}
+                      </option>
+                    ))}
+                  </KDRSelect>
+                  <span className="text-slate-400 font-mono text-xs">:</span>
+                  <KDRSelect
+                    uiSize="xs"
+                    searchable={false}
+                    containerClassName="w-[58px]"
+                    className="font-mono"
+                    value={String(minutes)}
+                    onValueChange={(v) => {
+                      const m = Number(v);
+                      setMinutes(m);
+                      if (selectedDay) commitDate(selectedDay, hours24, m);
+                    }}
+                  >
+                    {[0, 5, 10, 15, 20, 30, 40, 45, 50, 55].map((m) => (
+                      <option key={m} value={String(m)}>
+                        {String(m).padStart(2, '0')}
+                      </option>
+                    ))}
+                  </KDRSelect>
+                  {!use24Hour && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextH = hours24 >= 12 ? hours24 - 12 : hours24 + 12;
+                        setHours24(nextH);
+                        if (selectedDay) commitDate(selectedDay, nextH, minutes);
+                      }}
+                      className="h-7 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+                    >
+                      {periodAmPm}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Footer Shortcuts */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                const today = new Date();
-                setViewDate(today);
-                setSelectedDay(today);
-                commitDate(today, hours24, minutes);
-              }}
-              className="text-[#0062E3] font-medium hover:underline"
-            >
-              Today
-            </button>
-            <div className="flex items-center gap-2">
+            {/* Footer Shortcuts */}
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
               <button
                 type="button"
                 onClick={() => {
-                  onChange(null);
-                  setSelectedDay(null);
-                  setOpen(false);
+                  const today = new Date();
+                  setViewDate(today);
+                  setSelectedDay(today);
+                  commitDate(today, hours24, minutes);
                 }}
-                className="text-slate-500 hover:text-slate-800"
+                className="text-[#0062E3] font-medium hover:underline"
               >
-                Clear
+                Today
               </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="px-2.5 py-1 rounded bg-[#0062E3] text-white font-medium"
-              >
-                Done
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(null);
+                    setSelectedDay(null);
+                    setOpen(false);
+                  }}
+                  className="text-slate-500 hover:text-slate-800"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="px-2.5 py-1 rounded-md bg-[#0062E3] hover:bg-[#0050BA] text-white font-medium"
+                >
+                  Done
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
+
+export const KDRDatePicker: React.FC<{
+  label?: string;
+  value?: string;
+  onChange: (yyyyMmDd: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  uiSize?: 'xs' | 'sm' | 'md';
+}> = ({ label, value, onChange, placeholder = 'Select date...', disabled, uiSize = 'sm' }) => (
+  <KDRDateTimePicker
+    label={label}
+    includeTime={false}
+    placeholder={placeholder}
+    disabled={disabled}
+    uiSize={uiSize}
+    value={value ? `${value}T09:00:00` : null}
+    onChange={(iso) => {
+      if (!iso) {
+        onChange('');
+        return;
+      }
+      const d = new Date(iso);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      onChange(`${y}-${m}-${day}`);
+    }}
+  />
+);
 
 interface KDRCalendarViewProps {
   title: string;

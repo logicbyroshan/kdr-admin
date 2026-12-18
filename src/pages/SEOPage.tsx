@@ -135,8 +135,8 @@ export const SEOPage: React.FC = () => {
   const ogImgPreview = form.og_image_url || 'https://kdrsoftwares.in/og-image.png';
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-700 tabular-nums">
           {configs.length} routes
         </span>
@@ -174,9 +174,9 @@ export const SEOPage: React.FC = () => {
 
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <PanelCard className="lg:col-span-4 overflow-hidden">
-          <div className="p-3 border-b border-slate-100">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-5 items-stretch">
+        <PanelCard className="lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col overflow-hidden">
+          <div className="p-3 border-b border-slate-100 shrink-0">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -188,7 +188,7 @@ export const SEOPage: React.FC = () => {
               />
             </div>
           </div>
-          <div className="divide-y divide-slate-100 max-h-[70vh] overflow-y-auto">
+          <div className="divide-y divide-slate-100 flex-1 min-h-0 overflow-y-auto">
             {filteredConfigs.map((c) => (
               <button
                 key={c.id}
@@ -212,7 +212,7 @@ export const SEOPage: React.FC = () => {
         </PanelCard>
 
         {selected && (
-          <div className="lg:col-span-8 space-y-4">
+          <div className="lg:col-span-8 lg:h-full lg:min-h-0 lg:overflow-y-auto space-y-4">
             <PanelCard className="p-5 space-y-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <span className="font-mono font-semibold text-[#0062E3]">{selected.route_path}</span>
@@ -336,24 +336,28 @@ export const SEOPage: React.FC = () => {
                   <label className="block text-[11px] font-medium text-slate-700">
                     Social Preview / OG Image URL (1200×630)
                   </label>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      value={form.og_image_url || ''}
-                      onChange={(e) => setForm((f) => ({ ...f, og_image_url: e.target.value }))}
-                      className="flex-1 min-w-[200px] h-9 px-3 rounded-md border border-slate-200 font-mono text-xs bg-white"
-                    />
-                    <select
-                      onChange={(e) => {
-                        if (e.target.value) setForm((f) => ({ ...f, og_image_url: e.target.value }));
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <div className="flex-1 min-w-[200px]">
+                      <KDRInput
+                        value={form.og_image_url || ''}
+                        onChange={(e) => setForm((f) => ({ ...f, og_image_url: e.target.value }))}
+                        className="font-mono"
+                      />
+                    </div>
+                    <KDRSelect
+                      containerClassName="w-[210px]"
+                      value=""
+                      placeholder="Pick from Media..."
+                      onValueChange={(val) => {
+                        if (val) setForm((f) => ({ ...f, og_image_url: val }));
                       }}
-                      className="h-9 px-2.5 rounded-md border border-slate-200 bg-white text-xs max-w-[210px]"
-                      defaultValue=""
                     >
-                      <option value="" disabled>Pick from Media...</option>
                       {media.map((m) => (
-                        <option key={m.id} value={m.public_url}>{m.title}</option>
+                        <option key={m.id} value={m.public_url}>
+                          {m.title}
+                        </option>
                       ))}
-                    </select>
+                    </KDRSelect>
                   </div>
                 </div>
                 <div className="sm:col-span-2">

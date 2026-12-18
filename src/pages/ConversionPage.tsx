@@ -129,11 +129,11 @@ export const ConversionPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-4">
       {feedback && <AlertBanner message={feedback} onDismiss={() => setFeedback(null)} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <PanelCard className="lg:col-span-4 divide-y divide-slate-100 overflow-hidden">
+      <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-4 items-stretch">
+        <PanelCard className="lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto divide-y divide-slate-100">
           {widgets.length === 0 ? (
             <EmptyState
               icon={<MousePointerClick className="w-4 h-4" />}
@@ -161,7 +161,7 @@ export const ConversionPage: React.FC = () => {
         </PanelCard>
 
         {selected && (
-          <PanelCard className="lg:col-span-8 p-5 space-y-4 text-xs">
+          <PanelCard className="lg:col-span-8 lg:h-full lg:min-h-0 lg:overflow-y-auto p-5 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
                 <span className="font-mono text-[10px] uppercase text-[#0062E3]">{selected.key}</span>

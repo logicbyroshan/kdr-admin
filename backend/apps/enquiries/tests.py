@@ -68,3 +68,50 @@ class EnquirySubmissionTests(APITestCase):
         res = self.client.post(url, payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(Enquiry.objects.filter(full_name='Spam Bot').count(), 0)
+
+    def test_tool_app_dev_and_newsletter_email_duplicate_guard(self):
+        url = reverse('api-enquiries-create')
+
+        tool_res = self.client.post(
+            url,
+            {
+                'full_name': 'Karan Joshi',
+                'phone': '+91 98111 22334',
+                'email': 'karan@printshop.example.in',
+                'enquiry_type': 'corelmate',
+                'subject': 'CorelMate Lifetime License',
+                'message': 'Need CorelMate X8-2024 license activation details.',
+            },
+            format='json',
+        )
+        self.assertEqual(tool_res.status_code, status.HTTP_201_CREATED)
+
+        app_res = self.client.post(
+            url,
+            {
+                'full_name': 'Meera Nair',
+                'phone': '+91 98222 33445',
+                'email': 'meera@school.example.in',
+                'enquiry_type': 'app_development',
+                'subject': 'Android Companion App Enquiry',
+                'message': 'Looking for offline Android verification app development.',
+            },
+            format='json',
+        )
+        self.assertEqual(app_res.status_code, status.HTTP_201_CREATED)
+
+        news_payload = {
+            'full_name': 'Newsletter Subscriber',
+            'phone': '',
+            'email': 'sub@agency.example.in',
+            'enquiry_type': 'newsletter',
+            'subject': 'KDR Product Updates Newsletter',
+            'message': 'Subscribed via footer newsletter widget.',
+        }
+        n1 = self.client.post(url, news_payload, format='json')
+        self.assertEqual(n1.status_code, status.HTTP_201_CREATED)
+
+        n2 = self.client.post(url, news_payload, format='json')
+        self.assertEqual(n2.status_code, status.HTTP_200_OK)
+        self.assertTrue(n2.data.get('duplicate_prevented'))
+        self.assertEqual(Enquiry.objects.filter(email='sub@agency.example.in').count(), 1)

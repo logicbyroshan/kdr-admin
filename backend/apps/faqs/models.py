@@ -6,7 +6,10 @@ class FAQ(models.Model):
         ('general', 'General'),
         ('products', 'Products'),
         ('services', 'Services'),
+        ('tools', 'Tools & Utilities'),
         ('support', 'Support & Maintenance'),
+        ('cardflow', 'CardFlow'),
+        ('vidyaflow', 'VidyaFlow'),
     ]
 
     question = models.CharField(max_length=255)
