@@ -27,7 +27,7 @@ export const PanelCard: React.FC<{
 }> = ({ children, className = '', onClick }) => (
   <div
     onClick={onClick}
-    className={`bg-white border border-slate-200/90 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${className}`}
+    className={`bg-white border border-slate-300/90 rounded-lg shadow-[0_1px_3px_rgba(15,23,42,0.06)] ${className}`}
   >
     {children}
   </div>
@@ -42,10 +42,10 @@ export const PageHeader: React.FC<{
   <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
     <div className="min-w-0">
       <div className="flex items-center gap-2.5">
-        <h2 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">{title}</h2>
+        <h2 className="text-lg font-semibold text-slate-900 tracking-tight truncate">{title}</h2>
         {badge}
       </div>
-      {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+      {subtitle && <p className="text-sm text-slate-600 mt-0.5">{subtitle}</p>}
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
   </div>
@@ -97,7 +97,7 @@ export const AlertBanner: React.FC<{
   return (
     <div
       role="status"
-      className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center justify-between gap-3 ${palette}`}
+      className={`kdr-fade-in px-3.5 py-2.5 rounded-lg border text-sm flex items-center justify-between gap-3 ${palette}`}
     >
       <div className="flex items-center gap-2 min-w-0">
         <Icon className="w-4 h-4 shrink-0" />
@@ -196,6 +196,40 @@ const STATUS_BADGE_MAP: Record<string, string> = {
   closed: 'bg-slate-100 text-slate-600 border-slate-200',
   system: 'bg-blue-50 text-[#0062E3] border-blue-200',
   custom: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  won: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  strong: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  trusted_advisor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  active_relationship: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  positive: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  done: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  connected: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  replied: 'bg-teal-50 text-teal-700 border-teal-200',
+  warm: 'bg-amber-50 text-amber-800 border-amber-200',
+  warming: 'bg-amber-50 text-amber-800 border-amber-200',
+  developing: 'bg-blue-50 text-[#0062E3] border-blue-200',
+  identified: 'bg-slate-100 text-slate-700 border-slate-300',
+  researching: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  ready_for_outreach: 'bg-blue-50 text-[#0062E3] border-blue-200',
+  discovery: 'bg-blue-50 text-[#0062E3] border-blue-200',
+  proposal: 'bg-violet-50 text-violet-700 border-violet-200',
+  nurturing: 'bg-teal-50 text-teal-700 border-teal-200',
+  reached: 'bg-blue-50 text-[#0062E3] border-blue-200',
+  awaiting_reply: 'bg-amber-50 text-amber-800 border-amber-200',
+  action_needed: 'bg-rose-50 text-rose-700 border-rose-200',
+  at_risk: 'bg-rose-50 text-rose-700 border-rose-200',
+  dormant: 'bg-amber-50 text-amber-800 border-amber-200',
+  cold: 'bg-slate-100 text-slate-600 border-slate-300',
+  blocked: 'bg-rose-50 text-rose-700 border-rose-200',
+  negative: 'bg-rose-50 text-rose-700 border-rose-200',
+  neutral: 'bg-slate-100 text-slate-700 border-slate-200',
+  dismissed: 'bg-slate-100 text-slate-500 border-slate-200',
+  executed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  todo: 'bg-slate-100 text-slate-700 border-slate-300',
+  in_progress: 'bg-blue-50 text-[#0062E3] border-blue-200',
+  negotiation: 'bg-violet-50 text-violet-700 border-violet-200',
+  dnd: 'bg-rose-50 text-rose-700 border-rose-200',
+  urgent: 'bg-rose-50 text-rose-700 border-rose-200',
+  normal: 'bg-slate-100 text-slate-700 border-slate-200',
   high: 'bg-rose-50 text-rose-700 border-rose-200',
   medium: 'bg-amber-50 text-amber-700 border-amber-200',
   low: 'bg-slate-100 text-slate-600 border-slate-200',
@@ -212,14 +246,65 @@ export const StatusBadge: React.FC<{
   const s = (status || '').toLowerCase();
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border capitalize whitespace-nowrap leading-4 ${
-        STATUS_BADGE_MAP[s] || 'bg-slate-100 text-slate-700 border-slate-200'
+      className={`inline-flex items-center h-6 px-2.5 rounded text-xs font-semibold border capitalize whitespace-nowrap leading-none ${
+        STATUS_BADGE_MAP[s] || 'bg-slate-100 text-slate-800 border-slate-300'
       }`}
     >
       {(status || 'unknown').replace(/_/g, ' ')}
     </span>
   );
 };
+
+export const MetaBadge: React.FC<{
+  children: React.ReactNode;
+  tone?: 'blue' | 'slate' | 'emerald' | 'amber' | 'rose';
+  className?: string;
+}> = ({ children, tone = 'slate', className = '' }) => {
+  const tones = {
+    blue: 'bg-blue-50 text-[#0052CC] border-blue-200',
+    slate: 'bg-slate-100 text-slate-700 border-slate-200',
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    amber: 'bg-amber-50 text-amber-800 border-amber-200',
+    rose: 'bg-rose-50 text-rose-700 border-rose-200',
+  };
+  return (
+    <span
+      className={`inline-flex items-center gap-1 h-6 px-2 rounded border text-xs font-semibold whitespace-nowrap leading-none ${tones[tone]} ${className}`}
+    >
+      {children}
+    </span>
+  );
+};
+
+export const FilterPillTab: React.FC<{
+  active: boolean;
+  label: string;
+  count?: number;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}> = ({ active, label, count, icon, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`kdr-btn-press h-8 inline-flex items-center gap-1.5 px-3 rounded-md text-sm font-medium border whitespace-nowrap transition-colors ${
+      active
+        ? 'bg-[#0062E3] border-[#0062E3] text-white shadow-2xs'
+        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50 hover:text-slate-950'
+    }`}
+  >
+    {icon}
+    <span>{label}</span>
+    {typeof count === 'number' && (
+      <span
+        className={`px-1.5 py-0.5 rounded text-xs font-semibold tabular-nums leading-none ${
+          active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+        }`}
+      >
+        {count}
+      </span>
+    )}
+  </button>
+);
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
@@ -237,18 +322,18 @@ export const PanelButton: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const base =
-    'inline-flex items-center justify-center gap-1.5 font-medium rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0062E3] focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer';
+    'inline-flex items-center justify-center gap-1.5 font-medium rounded-md transition-all duration-150 ease-out active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0062E3] focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap cursor-pointer';
   const variants = {
-    primary: 'bg-[#0062E3] hover:bg-[#0050BA] active:bg-[#00449E] text-white shadow-2xs',
-    secondary: 'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 border border-slate-200',
-    outline: 'bg-transparent hover:bg-slate-50 text-slate-700 border border-slate-300',
-    ghost: 'bg-transparent hover:bg-slate-100 text-slate-600 hover:text-slate-900',
-    danger: 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-2xs',
+    primary: 'bg-[#0062E3] hover:bg-[#0050BA] active:bg-[#00449E] text-white shadow-2xs border border-[#0052C2]',
+    secondary: 'bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-300',
+    outline: 'bg-transparent hover:bg-slate-100 text-slate-800 border border-slate-300',
+    ghost: 'bg-transparent hover:bg-slate-200/70 text-slate-700 hover:text-slate-950 border border-transparent',
+    danger: 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-2xs border border-rose-700',
   };
   const sizes = {
-    xs: 'h-7 text-[11px] px-2.5',
-    sm: 'h-8 text-xs px-3',
-    md: 'h-9 text-xs sm:text-sm px-4',
+    xs: 'h-7 text-xs px-2.5',
+    sm: 'h-8 text-sm px-3',
+    md: 'h-9 text-sm px-4',
   };
   return (
     <button
@@ -318,15 +403,15 @@ export function DataTable<TData>({
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full text-left border-collapse text-sm">
           <thead>
             {table.getHeaderGroups().map((hg) => (
               <tr
                 key={hg.id}
-                className="border-b border-slate-200 bg-slate-50/90 text-slate-500 uppercase tracking-wider text-[11px]"
+                className="border-b border-slate-300 bg-slate-100/90 text-slate-700 uppercase tracking-wider text-xs"
               >
                 {hg.headers.map((header) => (
-                  <th key={header.id} className="py-2.5 px-3.5 font-semibold whitespace-nowrap">
+                  <th key={header.id} className="py-3 px-4 font-semibold whitespace-nowrap">
                     {header.isPlaceholder ? null : (
                       <button
                         type="button"
@@ -363,7 +448,7 @@ export function DataTable<TData>({
       </div>
 
       {pageCount > 1 && (
-        <div className="px-3.5 py-2 border-t border-slate-200 bg-slate-50/60 flex items-center justify-between text-[11px] text-slate-600">
+        <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-700">
           <span>
             Showing page <strong>{pageIndex + 1}</strong> of <strong>{pageCount}</strong> ({data.length} records)
           </span>

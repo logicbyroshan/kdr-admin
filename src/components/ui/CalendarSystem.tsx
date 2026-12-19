@@ -199,9 +199,9 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
   const displayHour12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
 
   return (
-    <div ref={containerRef} className="relative text-xs">
+    <div ref={containerRef} className="relative text-sm">
       {label && (
-        <label className="block text-[11px] font-medium text-slate-700 mb-1">
+        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
           {label} {required && <span className="text-rose-600">*</span>}
         </label>
       )}
@@ -211,12 +211,12 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
           disabled={disabled}
           onClick={() => setOpen((v) => !v)}
           className={`flex-1 ${
-            uiSize === 'xs' ? 'h-7 px-2.5 text-[11px]' : uiSize === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-xs'
+            uiSize === 'xs' ? 'h-7 px-2.5 text-xs' : uiSize === 'sm' ? 'h-8 px-3 text-sm' : 'h-9 px-3 text-sm'
           } flex items-center justify-between gap-2 rounded-md border bg-white text-left transition-colors ${
             error
-              ? 'border-rose-300 focus:ring-2 focus:ring-rose-200'
-              : 'border-slate-200 hover:border-slate-300 focus:border-[#0062E3] focus:outline-none'
-          } ${disabled ? 'opacity-50 cursor-not-allowed bg-slate-50' : ''}`}
+              ? 'border-rose-400 focus:ring-2 focus:ring-rose-200'
+              : 'border-slate-300 hover:border-slate-400 focus:border-[#0062E3] focus:outline-none'
+          } ${disabled ? 'opacity-50 cursor-not-allowed bg-slate-100' : ''}`}
         >
           <span className="inline-flex items-center gap-2 truncate">
             <CalendarIcon className="w-3.5 h-3.5 text-[#0062E3] shrink-0" />
@@ -246,7 +246,7 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
           )}
         </button>
       </div>
-      {error && <p className="text-[11px] text-rose-600 mt-1">{error}</p>}
+      {error && <p className="text-xs text-rose-600 mt-1">{error}</p>}
 
       {open &&
         !disabled &&
@@ -261,7 +261,7 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
               left: popPos.left,
               transform: popPos.openUp ? 'translateY(-100%)' : undefined,
             }}
-            className="z-[110] w-[310px] rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-900/12 p-3 space-y-3"
+            className="z-[110] w-[310px] rounded-lg border border-slate-200 bg-white shadow-xl shadow-slate-900/12 p-3 space-y-3"
           >
             {/* Month / Year Controls */}
             <div className="flex items-center justify-between gap-1">
@@ -320,7 +320,7 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
             </div>
 
             {/* Weekday Headers */}
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400">
+            <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-400">
               {WEEKDAYS.map((w) => (
                 <div key={w}>{w}</div>
               ))}
@@ -362,7 +362,7 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
             {/* Time Picker Row */}
             {includeTime && (
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
                   <Clock className="w-3.5 h-3.5 text-slate-400" /> Time
                 </span>
                 <div className="flex items-center gap-1">
@@ -425,7 +425,7 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
                         setHours24(nextH);
                         if (selectedDay) commitDate(selectedDay, nextH, minutes);
                       }}
-                      className="h-7 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+                      className="h-7 px-2 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700"
                     >
                       {periodAmPm}
                     </button>
@@ -435,7 +435,7 @@ export const KDRDateTimePicker: React.FC<KDRDateTimePickerProps> = ({
             )}
 
             {/* Footer Shortcuts */}
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -595,7 +595,7 @@ export const KDRCalendarView: React.FC<KDRCalendarViewProps> = ({
               key={m}
               type="button"
               onClick={() => setViewMode(m)}
-              className={`px-2.5 py-1 rounded text-[11px] font-medium capitalize ${
+              className={`px-2.5 py-1 rounded text-xs font-medium capitalize ${
                 viewMode === m ? 'bg-[#0062E3] text-white' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -606,67 +606,71 @@ export const KDRCalendarView: React.FC<KDRCalendarViewProps> = ({
       </div>
 
       {viewMode === 'month' && (
-        <div>
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500 text-center py-1.5">
-            {WEEKDAYS.map((w) => <div key={w}>{w}</div>)}
-          </div>
-          <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
-            {monthCells.map((day, idx) => {
-              const dayEvents = parsedEvents.filter((ev) => sameDay(ev.parsedDate, day));
-              const inMonth = day.getMonth() === cursorDate.getMonth();
-              const isToday = sameDay(day, new Date());
-              return (
-                <div key={idx} className={`min-h-[82px] p-1.5 ${inMonth ? 'bg-white' : 'bg-slate-50/60'}`}>
-                  <div className={`text-[10px] mb-1 font-semibold ${isToday ? 'text-[#0062E3]' : inMonth ? 'text-slate-700' : 'text-slate-400'}`}>
-                    {day.getDate()}
+        <div className="overflow-x-auto">
+          <div className="min-w-[640px]">
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 text-center py-1.5">
+              {WEEKDAYS.map((w) => <div key={w}>{w}</div>)}
+            </div>
+            <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
+              {monthCells.map((day, idx) => {
+                const dayEvents = parsedEvents.filter((ev) => sameDay(ev.parsedDate, day));
+                const inMonth = day.getMonth() === cursorDate.getMonth();
+                const isToday = sameDay(day, new Date());
+                return (
+                  <div key={idx} className={`min-h-[82px] min-w-0 p-1.5 ${inMonth ? 'bg-white' : 'bg-slate-50/60'}`}>
+                    <div className={`text-xs mb-1 font-semibold ${isToday ? 'text-[#0062E3]' : inMonth ? 'text-slate-700' : 'text-slate-400'}`}>
+                      {day.getDate()}
+                    </div>
+                    <div className="space-y-1">
+                      {dayEvents.slice(0, 3).map((ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={ev.onClick}
+                          className={`w-full text-left px-1.5 py-0.5 rounded border text-xs truncate block ${CAT_BADGE[ev.category]}`}
+                        >
+                          {ev.title}
+                        </button>
+                      ))}
+                      {dayEvents.length > 3 && (
+                        <div className="text-xs text-slate-400 px-1">+{dayEvents.length - 3} more</div>
+                      )}
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    {dayEvents.slice(0, 3).map((ev) => (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        onClick={ev.onClick}
-                        className={`w-full text-left px-1.5 py-0.5 rounded border text-[10px] truncate block ${CAT_BADGE[ev.category]}`}
-                      >
-                        {ev.title}
-                      </button>
-                    ))}
-                    {dayEvents.length > 3 && (
-                      <div className="text-[10px] text-slate-400 px-1">+{dayEvents.length - 3} more</div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
 
       {viewMode === 'week' && (
-        <div className="grid grid-cols-1 md:grid-cols-7 divide-y md:divide-y-0 md:divide-x divide-slate-200">
-          {weekDays.map((day, i) => {
-            const dayEvents = parsedEvents.filter((ev) => sameDay(ev.parsedDate, day));
-            return (
-              <div key={i} className="min-h-[180px] p-2 space-y-2">
-                <div className={`text-[11px] font-semibold pb-1 border-b border-slate-100 ${sameDay(day, new Date()) ? 'text-[#0062E3]' : 'text-slate-700'}`}>
-                  {WEEKDAYS[day.getDay()]} {day.getDate()}
+        <div className="overflow-x-auto">
+          <div className="grid grid-cols-1 md:grid-cols-7 min-w-[640px] divide-y md:divide-y-0 md:divide-x divide-slate-200">
+            {weekDays.map((day, i) => {
+              const dayEvents = parsedEvents.filter((ev) => sameDay(ev.parsedDate, day));
+              return (
+                <div key={i} className="min-h-[180px] min-w-0 p-2 space-y-2">
+                  <div className={`text-xs font-semibold pb-1 border-b border-slate-100 ${sameDay(day, new Date()) ? 'text-[#0062E3]' : 'text-slate-700'}`}>
+                    {WEEKDAYS[day.getDay()]} {day.getDate()}
+                  </div>
+                  {dayEvents.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={ev.onClick}
+                      className={`w-full text-left p-1.5 rounded border text-xs ${CAT_BADGE[ev.category]}`}
+                    >
+                      <div className="font-semibold truncate">{ev.title}</div>
+                      <div className="text-xs opacity-80">
+                        {ev.parsedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                {dayEvents.map((ev) => (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={ev.onClick}
-                    className={`w-full text-left p-1.5 rounded border text-[11px] ${CAT_BADGE[ev.category]}`}
-                  >
-                    <div className="font-semibold truncate">{ev.title}</div>
-                    <div className="text-[10px] opacity-80">
-                      {ev.parsedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -686,9 +690,9 @@ export const KDRCalendarView: React.FC<KDRCalendarViewProps> = ({
                 >
                   <div>
                     <div className="font-semibold">{ev.title}</div>
-                    {ev.subtitle && <div className="text-[11px] opacity-85">{ev.subtitle}</div>}
+                    {ev.subtitle && <div className="text-xs opacity-85">{ev.subtitle}</div>}
                   </div>
-                  <span className="font-mono text-[11px]">
+                  <span className="font-mono text-xs">
                     {ev.parsedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -709,15 +713,15 @@ export const KDRCalendarView: React.FC<KDRCalendarViewProps> = ({
                 className="p-3 hover:bg-slate-50 flex flex-wrap items-center justify-between gap-2 cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold capitalize ${CAT_BADGE[ev.category]}`}>
+                  <span className={`px-2 py-0.5 rounded border text-xs font-semibold capitalize ${CAT_BADGE[ev.category]}`}>
                     {ev.category.replace('_', ' ')}
                   </span>
                   <div className="min-w-0">
                     <div className="font-medium text-slate-900 truncate">{ev.title}</div>
-                    {ev.subtitle && <div className="text-[11px] text-slate-500 truncate">{ev.subtitle}</div>}
+                    {ev.subtitle && <div className="text-xs text-slate-500 truncate">{ev.subtitle}</div>}
                   </div>
                 </div>
-                <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                <span className="font-mono text-xs text-slate-500 whitespace-nowrap">
                   {ev.parsedDate.toLocaleString()}
                 </span>
               </div>

@@ -230,28 +230,28 @@ export const AnalyticsPage: React.FC = () => {
   }
 
   return (
-    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3.5">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col gap-3">
       {/* Pinned Top Analytics Filter & Action Bar */}
       <PanelCard className="shrink-0 px-4 py-2.5 bg-white flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+          <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
             <Activity className="w-4 h-4 text-[#0062E3]" />
             <span>Conversion &amp; Growth Analytics</span>
           </div>
-          <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono text-emerald-700">
+          <span className="hidden sm:inline-flex items-center gap-1.5 h-6 px-2.5 rounded bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Live + Demo Telemetry ({analytics.total_enquiries} Leads)
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-[11px] font-medium">
+          <div className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 p-0.5 text-xs font-medium">
             {([7, 14] as const).map((days) => (
               <button
                 key={days}
                 type="button"
                 onClick={() => setWindowDays(days)}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
+                className={`kdr-btn-press h-7 px-2.5 rounded transition-colors ${
                   windowDays === days
                     ? 'bg-white text-slate-900 shadow-xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900'

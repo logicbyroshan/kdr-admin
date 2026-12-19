@@ -4,20 +4,23 @@
 
 @layer base {
   html {
-    font-family: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
     font-kerning: normal;
-    font-feature-settings: 'kern' 1, 'liga' 1;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     color: #0f172a;
-    background-color: #f4f6f9;
+    background-color: #e9eef5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    font-family: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 0.9333rem;
+    line-height: 1.5;
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 900px) {
     html,
     body,
     #root {
@@ -27,7 +30,8 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    letter-spacing: -0.01em;
   }
 
   input:not([type='checkbox']):not([type='radio']):not([type='file']),
@@ -52,22 +56,99 @@
 
 @layer components {
   .kdr-table {
-    @apply w-full text-left border-collapse text-xs;
+    @apply w-full text-left border-collapse text-sm tabular-nums;
   }
   .kdr-table thead tr {
-    @apply border-b border-slate-200 bg-slate-50/95 text-slate-500 uppercase tracking-wider text-[11px];
+    @apply border-b border-slate-300 bg-slate-100/90 text-slate-700 uppercase tracking-wider text-xs;
   }
   .kdr-table thead th {
     @apply py-2.5 px-3.5 font-semibold whitespace-nowrap;
   }
   .kdr-table tbody {
-    @apply divide-y divide-slate-100;
+    @apply divide-y divide-slate-200;
   }
   .kdr-table tbody tr {
-    @apply hover:bg-slate-50/75 transition-colors;
+    @apply hover:bg-slate-50/90 transition-colors duration-150;
   }
   .kdr-table tbody td {
-    @apply py-2.5 px-3.5 text-slate-700 align-middle;
+    @apply py-2.5 px-3.5 text-slate-800 align-middle;
+  }
+
+  .kdr-btn-press {
+    @apply transition-all duration-150 ease-out active:scale-[0.97];
+  }
+}
+
+@keyframes kdrPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kdrPopUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kdrModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kdrFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kdr-pop-in {
+  animation: kdrPopIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kdr-pop-up {
+  animation: kdrPopUp 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kdr-modal-in {
+  animation: kdrModalIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kdr-fade-in {
+  animation: kdrFadeIn 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kdr-pop-in,
+  .kdr-pop-up,
+  .kdr-modal-in,
+  .kdr-fade-in {
+    animation: none !important;
+  }
+  .kdr-btn-press {
+    transition: none !important;
+    transform: none !important;
   }
 }
 
@@ -94,7 +175,7 @@
   background: rgba(100, 116, 139, 0.65);
 }
 
-/* Admin Print Typography (Webmail & Knowledge Docs) */
+/* Admin Print Typography */
 @media print {
   @page {
     margin: 15mm 14mm;
@@ -102,7 +183,7 @@
 
   html,
   body {
-    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif !important;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
     font-size: 10.5pt;
     line-height: 1.5;
     color: #0F172A !important;

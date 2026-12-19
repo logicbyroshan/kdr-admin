@@ -407,7 +407,9 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
               maxWidth: 'min(380px, calc(100vw - 16px))',
               transform: coords.openUpward ? 'translateY(-100%)' : undefined,
             }}
-            className="z-[120] rounded-xl border border-slate-200/95 bg-white shadow-xl shadow-slate-900/12 overflow-hidden flex flex-col"
+            className={`z-[120] rounded-lg border border-slate-300 bg-white shadow-xl shadow-slate-900/12 overflow-hidden flex flex-col ${
+              coords.openUpward ? 'kdr-pop-up' : 'kdr-pop-in'
+            }`}
           >
             {enableSearch && (
               <div className="p-1.5 border-b border-slate-100 bg-slate-50/70">
@@ -434,7 +436,7 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
                       }
                     }}
                     aria-label="Filter options" placeholder="Filter options..."
-                    className="w-full h-7 pl-7 pr-2 rounded-md border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-[#0062E3]"
+                    className="w-full h-8 pl-7 pr-2 rounded-md border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-[#0062E3]"
                   />
                 </div>
               </div>
@@ -445,7 +447,7 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
               style={{ maxHeight: coords.maxHeight }}
             >
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-4 text-center text-[11px] text-slate-400">
+                <div className="px-3 py-4 text-center text-xs text-slate-400">
                   No matching options
                 </div>
               ) : (
@@ -460,7 +462,7 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
                   return (
                     <React.Fragment key={`${opt.value}-${idx}`}>
                       {showGroupHeader && (
-                        <div className="px-2.5 pt-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                        <div className="px-2.5 pt-2 pb-1 text-xs font-mono uppercase tracking-wider text-slate-400">
                           {opt.group}
                         </div>
                       )}
@@ -471,7 +473,7 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
                         disabled={opt.disabled}
                         onMouseEnter={() => !opt.disabled && setHighlightIdx(idx)}
                         onClick={() => !opt.disabled && commitValue(opt.value)}
-                        className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                        className={`w-full px-3 py-2 rounded-md text-left text-sm flex items-center justify-between gap-2 transition-colors ${
                           opt.disabled
                             ? 'opacity-45 cursor-not-allowed text-slate-400'
                             : isSelected
@@ -567,7 +569,7 @@ export const KDRCheckbox: React.FC<{
       <span className="pt-0.5 flex items-center">{boxButton}</span>
       <span className="text-xs leading-snug">
         {label && <span className="font-medium text-slate-700 block">{label}</span>}
-        {description && <span className="text-[11px] text-slate-500 block">{description}</span>}
+        {description && <span className="text-xs text-slate-500 block">{description}</span>}
       </span>
     </label>
   );
@@ -587,19 +589,19 @@ export const KDRSwitch: React.FC<{
       aria-checked={checked}
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 ${
+      className={`relative inline-flex h-5 w-9 shrink-0 rounded border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 ${
         checked ? 'bg-[#0062E3]' : 'bg-slate-200'
       }`}
     >
       <span
-        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+        className={`pointer-events-none inline-block h-4 w-4 transform rounded-sm bg-white shadow transition ${
           checked ? 'translate-x-4' : 'translate-x-0'
         }`}
       />
     </button>
     <div className="text-xs">
       <div className="font-medium text-slate-800">{label}</div>
-      {description && <div className="text-[11px] text-slate-500">{description}</div>}
+      {description && <div className="text-xs text-slate-500">{description}</div>}
     </div>
   </label>
 );
@@ -664,13 +666,13 @@ export const KDRModal: React.FC<{
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidth} bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden`}
+        className={`w-full ${maxWidth} bg-white rounded-lg shadow-2xl border border-slate-300 flex flex-col max-h-[90vh] overflow-hidden kdr-modal-in`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 id={titleId} className="text-sm font-semibold text-slate-900 truncate">{title}</h3>
-            {subtitle && <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-slate-500 truncate">{subtitle}</p>}
           </div>
           <button
             type="button"

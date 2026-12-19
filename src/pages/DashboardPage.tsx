@@ -154,16 +154,16 @@ export const DashboardPage: React.FC = () => {
   ].filter((t) => t.show);
 
   return (
-    <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5 space-y-4">
+    <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-0.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-medium text-slate-600">
+        <span className="text-sm font-medium text-slate-600">
           Welcome back, <strong className="text-slate-900">{user?.first_name || user?.username}</strong>
         </span>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {can('cms.edit') && (
             <Link
               to="/pages?tab=homepage"
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0062E3] text-white text-xs font-medium hover:bg-[#0050BA] transition-colors"
+              className="kdr-btn-press inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0062E3] border border-[#0052C2] text-white text-sm font-medium hover:bg-[#0050BA]"
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Edit Homepage</span>
@@ -172,7 +172,7 @@ export const DashboardPage: React.FC = () => {
           {can('blog.edit') && (
             <Link
               to="/pages?tab=blog"
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition-colors"
+              className="kdr-btn-press inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-white border border-slate-300 text-slate-800 text-sm font-medium hover:bg-slate-100"
             >
               <BookOpen className="w-3.5 h-3.5 text-slate-500" />
               <span>New Article</span>

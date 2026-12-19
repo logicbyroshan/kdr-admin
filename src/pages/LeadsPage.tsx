@@ -19,7 +19,7 @@ import {
 import { API_BASE_URL, panelApi } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { KDRSelect, KDRTextarea } from '../components/ui/FormControls';
-import { AlertBanner, EmptyState, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
+import { AlertBanner, EmptyState, FilterPillTab, PanelButton, PanelCard, StatusBadge } from '../components/ui/Primitives';
 
 interface LeadRecord {
   id: number;
@@ -243,7 +243,7 @@ export const LeadsPage: React.FC = () => {
               <a
                 href={exportUrl}
                 download
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-medium transition-colors"
+                className="kdr-btn-press inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-slate-900 text-white hover:bg-slate-800 text-sm font-medium"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -252,30 +252,18 @@ export const LeadsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200">
           {PIPELINE_FILTER_PILLS.map((pill) => {
             const count = pill.value ? statusCounts[pill.value] || 0 : allLeads.length;
             const active = statusFilter === pill.value;
             return (
-              <button
+              <FilterPillTab
                 key={pill.value || 'all'}
-                type="button"
+                active={active}
+                label={pill.label}
+                count={count}
                 onClick={() => setStatusFilter(pill.value)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'bg-[#0062E3] text-white shadow-xs'
-                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-                }`}
-              >
-                <span>{pill.label}</span>
-                <span
-                  className={`font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded-full ${
-                    active ? 'bg-white/20 text-white' : 'bg-white text-slate-500'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
+              />
             );
           })}
         </div>
