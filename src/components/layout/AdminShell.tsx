@@ -173,28 +173,26 @@ export const AdminShell: React.FC = () => {
     return (
       <div className="flex flex-col h-full bg-[#F1F5F9] text-slate-900 select-none">
         {/* Sidebar Top Brand Bar (Matches KDR Mail & KDR Crust) */}
-        <div className="h-14 shrink-0 px-[13px] border-b border-slate-300 flex items-center justify-between overflow-hidden">
+        <div className="h-14 shrink-0 border-b border-slate-300 bg-white flex items-center justify-between px-[14px] overflow-hidden">
           <button
             type="button"
             onClick={() => {
               if (isDrawer) setTabletMenuOpen(false);
               navigate('/');
             }}
-            className="flex items-center min-w-0 text-left kdr-btn-press"
+            className="flex items-center text-left min-w-0 kdr-btn-press"
+            title="KDR Base"
           >
-            <div className="w-[34px] h-[34px] rounded-md bg-white border border-slate-300 p-1 flex items-center justify-center shrink-0">
-              <img src="/logo-sm.webp" alt="KDR" className="w-full h-full object-contain" />
+            <div className="w-8 h-8 rounded-md bg-slate-50 border border-slate-300 p-1 flex items-center justify-center shrink-0">
+              <img src="/logo-sm.webp" alt="KDR Base" className="w-full h-full object-contain" />
             </div>
             <div
               className={`min-w-0 transition-all duration-200 ease-out overflow-hidden whitespace-nowrap ${
                 isNarrow ? 'max-w-0 opacity-0 ml-0' : 'max-w-[140px] opacity-100 ml-2.5'
               }`}
             >
-              <span className="text-sm font-bold text-slate-950 tracking-tight block truncate leading-tight">
+              <span className="text-base font-bold text-slate-950 tracking-tight block leading-tight truncate">
                 KDR Base
-              </span>
-              <span className="text-xs text-slate-500 block truncate leading-tight">
-                CMS &amp; Growth Admin
               </span>
             </div>
           </button>

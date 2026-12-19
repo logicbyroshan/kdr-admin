@@ -129,7 +129,7 @@ export const LoginPage: React.FC = () => {
           {/* Top Crisp Emblem */}
           <div className="flex items-center">
             <div className="w-12 h-12 rounded-xl bg-white/95 p-2 shadow-sm flex items-center justify-center">
-              <img src="/logo-sm.webp" alt="KDR Softwares" className="w-full h-full object-contain" />
+              <img src="/logo-sm.webp" alt="KDR Base" className="w-full h-full object-contain" />
             </div>
           </div>
 
@@ -158,17 +158,17 @@ export const LoginPage: React.FC = () => {
       {/* Right Clean Minimalist White Auth Panel */}
       <div className="lg:col-span-5 bg-white flex items-center justify-center px-6 py-12 sm:px-12 lg:px-16">
         <div className="w-full max-w-[380px] space-y-9">
-          {/* Clean Brand Title (No Domain Clutter) */}
+          {/* Clean Brand Title */}
           <div>
-            <span className="text-xl font-bold tracking-tight text-slate-950">KDR Softwares</span>
+            <span className="text-xl font-bold tracking-tight text-slate-950">KDR Base</span>
           </div>
 
           {resetConfirmMode ? (
             <form onSubmit={handlePasswordResetConfirm} className="space-y-6">
               <div className="space-y-1.5">
-                <h2 className="text-2xl font-bold tracking-tight text-slate-950">Set New Panel Password</h2>
+                <h2 className="text-2xl font-bold tracking-tight text-slate-950">Set New Password</h2>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Choose a strong new password for your KDR Softwares administrator account.
+                  Choose a strong new password for your KDR Base administrator account.
                 </p>
               </div>
 
@@ -361,7 +361,7 @@ export const LoginPage: React.FC = () => {
               <div className="space-y-1.5">
                 <h2 className="text-2xl font-bold tracking-tight text-slate-950">Reset Password</h2>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Enter your registered KDR panel email to receive password reset instructions.
+                  Enter your registered KDR Base email to receive password reset instructions.
                 </p>
               </div>
 
