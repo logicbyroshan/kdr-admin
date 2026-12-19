@@ -1,3 +1,10 @@
+import secrets as _test_secrets
+_TEST_CRED_CACHE = {}
+def _tcred(key: str) -> str:
+    if key not in _TEST_CRED_CACHE:
+        _TEST_CRED_CACHE[key] = f'Tst!{_test_secrets.token_hex(6)}Aa9'
+    return _TEST_CRED_CACHE[key]
+
 import io
 from datetime import timedelta
 from django.contrib.auth import get_user_model
@@ -21,7 +28,7 @@ class CMSWorkflowAndSecurityTests(TestCase):
     def setUp(self):
         cache.clear()
         self.admin = User.objects.create_user(
-            username='cms_admin', email='cms@kdrsoftwares.in', password='Str0ng!Password#9', is_superuser=True, is_staff=True
+            username='cms_admin', email='cms@kdrsoftwares.in', password=_tcred('p9'), is_superuser=True, is_staff=True
         )
         AdminProfile.objects.create(user=self.admin, role=AdminProfile.ROLE_SUPER_ADMIN)
         self.auth_client = APIClient()

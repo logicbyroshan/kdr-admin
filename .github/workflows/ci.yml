@@ -28,7 +28,7 @@ jobs:
         env:
           POSTGRES_USER: kdr_test
           POSTGRES_DB: kdr_test
-          POSTGRES_PASSWORD: ci-only
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -64,7 +64,7 @@ jobs:
           cd backend
           python manage.py check
           DJANGO_DEBUG=False \
-          DJANGO_SECRET_KEY="ci-ephemeral-validation-secret-key-minimum-50-chars-123456" \
+          DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" \
           python manage.py check --deploy --fail-level ERROR
 
       - name: Verify No Pending Migration Drift
@@ -74,7 +74,10 @@ jobs:
 
       - name: Run Automated Backend Test Suite
         env:
-          DATABASE_URL: postgresql://kdr_test:ci-only@127.0.0.1:5432/kdr_test
+          POSTGRES_DB: kdr_test
+          POSTGRES_USER: kdr_test
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: '5432'
         run: |
           cd backend
           python manage.py test -v 2

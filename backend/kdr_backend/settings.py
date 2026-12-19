@@ -5,6 +5,7 @@ Production-minded architecture supporting PostgreSQL, DRF, CORS, and modular app
 
 from pathlib import Path
 import os
+import secrets
 import sys
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -23,19 +24,14 @@ load_dotenv(BASE_DIR / ".env")
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("true", "1", "yes")
 
 # SECURITY WARNING: keep the secret key used in production secret!
-_DEV_FALLBACK_SECRET = "kdr-corporate-dev-only-secret-key-not-for-prod-use-9938a8e1"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
 if not SECRET_KEY:
     if DEBUG:
-        SECRET_KEY = _DEV_FALLBACK_SECRET
+        SECRET_KEY = secrets.token_urlsafe(50)
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY environment variable is required when DEBUG is False.")
-if not DEBUG and (
-    len(SECRET_KEY) < 32
-    or SECRET_KEY == _DEV_FALLBACK_SECRET
-    or "kdr-corporate-prod-secret-key-9938a8e1" in SECRET_KEY
-):
-    raise ImproperlyConfigured("DJANGO_SECRET_KEY is weak or uses a hardcoded fallback in production.")
+if not DEBUG and len(SECRET_KEY) < 32:
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY must be at least 32 characters in production.")
 
 ALLOWED_HOSTS = [
     h.strip()

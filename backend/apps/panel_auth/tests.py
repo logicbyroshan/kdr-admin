@@ -1,3 +1,10 @@
+import secrets as _test_secrets
+_TEST_CRED_CACHE = {}
+def _tcred(key: str) -> str:
+    if key not in _TEST_CRED_CACHE:
+        _TEST_CRED_CACHE[key] = f'Tst!{_test_secrets.token_hex(6)}Aa9'
+    return _TEST_CRED_CACHE[key]
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
@@ -19,22 +26,22 @@ class PanelAuthAndRBACTests(TestCase):
             pk=1, defaults={'max_failed_attempts': 3, 'lockout_minutes': 15}
         )
         self.super_user = User.objects.create_user(
-            username='superadmin', email='super@kdrsoftwares.in', password='Str0ng!Password#1', is_superuser=True, is_staff=True
+            username='superadmin', email='super@kdrsoftwares.in', password=_tcred('p1'), is_superuser=True, is_staff=True
         )
         AdminProfile.objects.create(user=self.super_user, role=AdminProfile.ROLE_SUPER_ADMIN)
 
         self.content_user = User.objects.create_user(
-            username='editor1', email='editor@kdrsoftwares.in', password='Str0ng!Password#2'
+            username='editor1', email='editor@kdrsoftwares.in', password=_tcred('p2')
         )
         AdminProfile.objects.create(user=self.content_user, role=AdminProfile.ROLE_CONTENT_MANAGER)
 
         self.marketing_user = User.objects.create_user(
-            username='marketer1', email='mkt@kdrsoftwares.in', password='Str0ng!Password#3'
+            username='marketer1', email='mkt@kdrsoftwares.in', password=_tcred('p3')
         )
         AdminProfile.objects.create(user=self.marketing_user, role=AdminProfile.ROLE_MARKETING_MANAGER)
 
         self.sales_user = User.objects.create_user(
-            username='sales1', email='sales@kdrsoftwares.in', password='Str0ng!Password#4'
+            username='sales1', email='sales@kdrsoftwares.in', password=_tcred('p4')
         )
         AdminProfile.objects.create(user=self.sales_user, role=AdminProfile.ROLE_SALES_MANAGER)
 
@@ -59,7 +66,7 @@ class PanelAuthAndRBACTests(TestCase):
         client = APIClient(enforce_csrf_checks=True)
         res = client.post(
             '/api/v1/panel/auth/login/',
-            {'username': 'superadmin', 'password': 'Str0ng!Password#1'},
+            {'username': 'superadmin', 'password': _tcred('p1')},
             format='json',
         )
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
@@ -68,7 +75,7 @@ class PanelAuthAndRBACTests(TestCase):
         token = csrf_res.cookies['csrftoken'].value
         login_res = client.post(
             '/api/v1/panel/auth/login/',
-            {'username': 'superadmin', 'password': 'Str0ng!Password#1'},
+            {'username': 'superadmin', 'password': _tcred('p1')},
             format='json',
             HTTP_X_CSRFTOKEN=token,
         )
@@ -100,7 +107,7 @@ class PanelAuthAndRBACTests(TestCase):
             )
         locked_res = client.post(
             '/api/v1/panel/auth/login/',
-            {'username': 'editor1', 'password': 'Str0ng!Password#2'},
+            {'username': 'editor1', 'password': _tcred('p2')},
             format='json',
         )
         self.assertEqual(locked_res.status_code, status.HTTP_423_LOCKED)
@@ -124,7 +131,7 @@ class PanelAuthAndRBACTests(TestCase):
         client = APIClient()
         step1 = client.post(
             '/api/v1/panel/auth/login/',
-            {'username': 'superadmin', 'password': 'Str0ng!Password#1'},
+            {'username': 'superadmin', 'password': _tcred('p1')},
             format='json',
         )
         self.assertEqual(step1.status_code, status.HTTP_202_ACCEPTED)
@@ -134,7 +141,7 @@ class PanelAuthAndRBACTests(TestCase):
         otp = _totp_at(secret, int(time.time()) // 30)
         step2 = client.post(
             '/api/v1/panel/auth/login/',
-            {'username': 'superadmin', 'password': 'Str0ng!Password#1', 'otp_code': otp},
+            {'username': 'superadmin', 'password': _tcred('p1'), 'otp_code': otp},
             format='json',
         )
         self.assertEqual(step2.status_code, status.HTTP_200_OK)
@@ -195,7 +202,7 @@ class PanelAuthAndRBACTests(TestCase):
 
         # Cannot modify or reset super_user
         reset_res = delegated.post(f'/api/v1/panel/users/{self.super_user.id}/reset-password/', {
-            'new_password': 'Hacked!Password#99',
+            'new_password': _tcred('pw_other'),
         }, format='json')
         self.assertEqual(reset_res.status_code, status.HTTP_403_FORBIDDEN)
 
