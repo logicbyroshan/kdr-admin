@@ -23,51 +23,65 @@ export const KDRInput: React.FC<
       uiSize?: 'xs' | 'sm' | 'md';
     }
 > = ({ label, description, error, required, uiSize = 'md', className = '', id, ...props }) => {
-  const heightCls = uiSize === 'xs' ? 'h-7 px-2.5 text-[11px]' : uiSize === 'sm' ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-xs';
+  const generatedId = useId();
+  const fieldId = id || generatedId;
+  const heightCls = uiSize === 'xs' ? 'h-7 px-2.5 text-xs' : uiSize === 'sm' ? 'h-8 px-3 text-sm' : 'h-9 px-3 text-sm';
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       {label && (
-        <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
+        <label htmlFor={fieldId} className="block text-xs font-semibold text-slate-700">
           {label} {required && <span className="text-rose-600">*</span>}
         </label>
       )}
       <input
-        id={id}
+        id={fieldId}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || description ? fieldId + '-hint' : undefined}
+        aria-label={label ? undefined : props.placeholder}
         {...props}
-        className={`w-full ${heightCls} rounded-md border bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
+        className={`w-full ${heightCls} rounded-md border bg-white text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors ${
           error
-            ? 'border-rose-300 focus:ring-rose-100'
-            : 'border-slate-200 hover:border-slate-300 focus:border-[#0062E3] focus:ring-blue-100'
-        } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
+            ? 'border-rose-400 focus:ring-rose-100'
+            : 'border-slate-300 hover:border-slate-400 focus:border-[#0062E3] focus:ring-blue-100'
+        } disabled:bg-slate-100 disabled:text-slate-500 ${className}`}
       />
-      {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
-      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+      {description && !error && <p id={fieldId + '-hint'} className="text-xs text-slate-500">{description}</p>}
+      {error && <p role="alert" id={fieldId + '-hint'} className="text-xs text-rose-600">{error}</p>}
     </div>
   );
 };
 
 export const KDRTextarea: React.FC<
   React.TextareaHTMLAttributes<HTMLTextAreaElement> & BaseFieldProps
-> = ({ label, description, error, required, className = '', id, ...props }) => (
-  <div className="space-y-1">
-    {label && (
-      <label htmlFor={id} className="block text-[11px] font-medium text-slate-700">
-        {label} {required && <span className="text-rose-600">*</span>}
-      </label>
-    )}
-    <textarea
-      id={id}
-      {...props}
-      className={`w-full px-3 py-2 rounded-md border bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
-        error
-          ? 'border-rose-300 focus:ring-rose-100'
-          : 'border-slate-200 hover:border-slate-300 focus:border-[#0062E3] focus:ring-blue-100'
-      } disabled:bg-slate-50 disabled:text-slate-400 ${className}`}
-    />
-    {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
-    {error && <p className="text-[11px] text-rose-600">{error}</p>}
-  </div>
-);
+> = ({ label, description, error, required, className = '', id, ...props }) => {
+  const generatedId = useId();
+  const fieldId = id || generatedId;
+  return (
+    <div className="space-y-1.5">
+      {label && (
+        <label htmlFor={fieldId} className="block text-xs font-semibold text-slate-700">
+          {label} {required && <span className="text-rose-600">*</span>}
+        </label>
+      )}
+      <textarea
+        id={fieldId}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || description ? fieldId + '-hint' : undefined}
+        aria-label={label ? undefined : props.placeholder}
+        {...props}
+        className={`w-full px-3 py-2 rounded-md border bg-white text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 transition-colors ${
+          error
+            ? 'border-rose-400 focus:ring-rose-100'
+            : 'border-slate-300 hover:border-slate-400 focus:border-[#0062E3] focus:ring-blue-100'
+        } disabled:bg-slate-100 disabled:text-slate-500 ${className}`}
+      />
+      {description && !error && <p id={fieldId + '-hint'} className="text-xs text-slate-500">{description}</p>}
+      {error && <p role="alert" id={fieldId + '-hint'} className="text-xs text-rose-600">{error}</p>}
+    </div>
+  );
+};
 
 function flattenNodeText(node: React.ReactNode): string {
   if (node == null || typeof node === 'boolean') return '';
@@ -225,6 +239,7 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -302,22 +317,22 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
   const heightCls =
     variant === 'pill'
       ? uiSize === 'xs'
-        ? 'h-6 px-2 text-[11px] rounded-md'
+        ? 'h-7 px-2.5 text-xs rounded-md'
         : uiSize === 'sm'
-        ? 'h-7 px-2.5 text-[11px] rounded-md'
-        : 'h-8 px-3 text-xs rounded-md'
+        ? 'h-8 px-3 text-sm rounded-md'
+        : 'h-9 px-3 text-sm rounded-md'
       : uiSize === 'xs'
-      ? 'h-7 px-2 text-[11px] rounded-md'
+      ? 'h-7 px-2.5 text-xs rounded-md'
       : uiSize === 'sm'
-      ? 'h-8 px-2.5 text-xs rounded-md'
-      : 'h-9 px-3 text-xs rounded-md';
+      ? 'h-8 px-3 text-sm rounded-md'
+      : 'h-9 px-3 text-sm rounded-md';
 
   const hasGroups = useMemo(() => filteredOptions.some((o) => Boolean(o.group)), [filteredOptions]);
 
   return (
-    <div className={`space-y-1 ${containerClassName}`}>
+    <div className={`space-y-1.5 ${containerClassName}`}>
       {label && (
-        <label htmlFor={fieldId} className="block text-[11px] font-medium text-slate-700">
+        <label htmlFor={fieldId} className="block text-xs font-semibold text-slate-700">
           {label} {required && <span className="text-rose-600">*</span>}
         </label>
       )}
@@ -329,6 +344,8 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
         disabled={disabled}
         title={title}
         aria-label={ariaLabel || label}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || description ? fieldId + '-hint' : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={(e) => {
@@ -336,15 +353,15 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
           if (!disabled) setOpen((v) => !v);
         }}
         onKeyDown={handleTriggerKeyDown}
-        className={`${variant === 'pill' ? 'inline-flex w-auto' : 'flex w-full'} ${heightCls} border text-left items-center justify-between gap-1.5 transition-all cursor-pointer focus:outline-none ${
+        className={`${variant === 'pill' ? 'inline-flex w-auto' : 'flex w-full'} ${heightCls} border text-left items-center justify-between gap-2 transition-all cursor-pointer focus:outline-none ${
           variant === 'pill'
-            ? className || 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+            ? className || 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200/70'
             : `bg-white ${
                 error
-                  ? 'border-rose-300 focus:ring-2 focus:ring-rose-100'
+                  ? 'border-rose-400 focus:ring-2 focus:ring-rose-100'
                   : open
                   ? 'border-[#0062E3] ring-2 ring-blue-100'
-                  : 'border-slate-200 hover:border-slate-300 focus-visible:border-[#0062E3] focus-visible:ring-2 focus-visible:ring-blue-100'
+                  : 'border-slate-300 hover:border-slate-400 focus-visible:border-[#0062E3] focus-visible:ring-2 focus-visible:ring-blue-100'
               } ${className}`
         } disabled:opacity-55 disabled:cursor-not-allowed`}
       >
@@ -369,8 +386,8 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
         />
       </button>
 
-      {description && !error && <p className="text-[11px] text-slate-500">{description}</p>}
-      {error && <p className="text-[11px] text-rose-600">{error}</p>}
+      {description && !error && <p id={fieldId + '-hint'} className="text-xs text-slate-500">{description}</p>}
+      {error && <p role="alert" id={fieldId + '-hint'} className="text-xs text-rose-600">{error}</p>}
 
       {open &&
         !disabled &&
@@ -416,8 +433,8 @@ export const KDRSelect: React.FC<KDRSelectProps> = ({
                         commitValue(filteredOptions[highlightIdx].value);
                       }
                     }}
-                    placeholder="Filter options..."
-                    className="w-full h-7 pl-7 pr-2 rounded-md border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#0062E3]"
+                    aria-label="Filter options" placeholder="Filter options..."
+                    className="w-full h-7 pl-7 pr-2 rounded-md border border-slate-200 bg-white text-[11px] text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-[#0062E3]"
                   />
                 </div>
               </div>
@@ -596,10 +613,40 @@ export const KDRModal: React.FC<{
   footer?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ isOpen, onClose, title, subtitle, maxWidth = 'max-w-2xl', footer, children }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+    const previous = document.activeElement;
+    dialog.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      const dialog = dialogRef.current;
+      if (!dialog || e.defaultPrevented || !dialog.contains(document.activeElement)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]',
+      )).filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (!first || document.activeElement === dialog ||
+          document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        ((e.shiftKey ? last : first) || dialog).focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -610,6 +657,9 @@ export const KDRModal: React.FC<{
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
       onClick={onClose}
+      ref={dialogRef}
+      tabIndex={-1}
+      aria-labelledby={titleId}
       role="dialog"
       aria-modal="true"
     >
@@ -619,7 +669,7 @@ export const KDRModal: React.FC<{
       >
         <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-slate-900 truncate">{title}</h3>
+            <h3 id={titleId} className="text-sm font-semibold text-slate-900 truncate">{title}</h3>
             {subtitle && <p className="text-[11px] text-slate-500 truncate">{subtitle}</p>}
           </div>
           <button

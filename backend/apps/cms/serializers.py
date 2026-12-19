@@ -388,6 +388,13 @@ class PanelServiceSerializer(serializers.ModelSerializer):
 
 
 class PanelPricingPlanSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        product = attrs.get('product', getattr(self.instance, 'product_id', None))
+        tool = attrs.get('tool', getattr(self.instance, 'tool_id', None))
+        if product and tool:
+            raise serializers.ValidationError({'tool': 'Choose either a product or a tool.'})
+        return attrs
+
     product_name = serializers.CharField(source='product.name', read_only=True)
     tool_name = serializers.CharField(source='tool.name', read_only=True)
 

@@ -1,5 +1,13 @@
 # KDR Base (`admin.kdrsoftwares.in`)
 
+## Runtime boundaries
+
+Start Base before Home. Only the API joins the shared `kdr_public_api` network under the alias `base-api`. Stop Home before removing the Base network. Home uses the public API for content and enquiries. Base uses Django email directly for notifications. Configure SMTP explicitly for delivery.
+
+Compose runs migrations, static collection and conditional bootstrap in the init service before web startup. Back up the database and media before upgrades. Check init logs on failure. Sessions and CSRF cookies are host-only.
+
+Published Compose ports bind to loopback. Use a host TLS reverse proxy that preserves Host, overwrites X-Forwarded-Proto with the actual request scheme and replaces untrusted forwarding headers. Redirect HTTP at the edge. For local development, use the loopback Vite server.
+
 Standalone administrative control-plane UI and Django 5 + DRF backend API for **KDR Softwares** (CMS, Pages, Products, Tools, Services, Pricing, SEO, Enquiries & Leads, Analytics, RBAC, and Audit Logs).
 
 > **Production Domain:** `https://admin.kdrsoftwares.in` *(API also serves `api.kdrsoftwares.in`)*  
@@ -22,7 +30,6 @@ The KDR platform consists of **four independently deployable projects** (Mail an
 ### Current vs. Future Cross-Project Connections
 
 - **Active today (`KDR Base` → `KDR Home`):** `KDR Base` serves public read-only endpoints (`/api/v1/health/`, `/api/v1/site-settings/`, `/api/v1/products/`, `/api/v1/tools/`, `/api/v1/services/`, `/api/v1/pricing/`, `/api/v1/cms/*`, `/sitemap.xml`, `/media/*`) and rate-limited `POST /api/v1/enquiries/` for `KDR Home`.
-- **Future cross-project hooks:** Optional ecosystem URL settings (`KDR_HOME_URL`, `KDR_MAIL_URL`, `KDR_MAIL_API_URL`, `KDR_CRUST_URL`, `KDR_CRUST_API_URL`) are wired in `backend/kdr_backend/settings.py`, `docker-compose.yml`, and `.env.example` so `KDR Base` can remain 100% standalone today while ready to sync leads into `KDR Crust` or trigger notifications via `KDR Mail` later.
 
 ---
 
@@ -62,7 +69,6 @@ The KDR platform consists of **four independently deployable projects** (Mail an
 | `PANEL_PUBLIC_URL` | No | `https://admin.kdrsoftwares.in` | Public origin URL of `KDR Base` |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First boot | `kdr_admin` / `contact@kdrsoftwares.in` | Auto-created initial Super Admin (min 10 chars) |
 | `AUTO_SEED_DEFAULTS` | No | `true` | Seed CMS defaults on empty DB |
-| `KDR_HOME_URL`, `KDR_MAIL_*`, `KDR_CRUST_*` | No | `https://...` / `127.0.0.1:8001/8002` | Optional sibling ecosystem URLs for future integration |
 
 ---
 

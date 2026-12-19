@@ -14,7 +14,7 @@ class Product(models.Model):
     short_description = models.TextField(help_text="Concise 1-2 sentence overview for cards and hero previews")
     full_description = models.TextField(help_text="Detailed product narrative and architecture explanation")
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='active')
-    product_url = models.CharField(max_length=255, blank=True, help_text="Dedicated product route or URL (e.g. /products/cardflow)")
+    product_url = models.CharField(max_length=255, blank=True, help_text="Dedicated product route or URL (e.g. /products/officeflow)")
     logo = models.ImageField(upload_to='products/logos/', blank=True, null=True)
     cover_image = models.ImageField(upload_to='products/covers/', blank=True, null=True)
     accent_color = models.CharField(max_length=30, default='#2563EB', help_text="Hex code for product visual theme")

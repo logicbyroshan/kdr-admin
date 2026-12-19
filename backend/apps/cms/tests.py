@@ -208,11 +208,11 @@ class CMSWorkflowAndSecurityTests(TestCase):
                 'company_name': 'Indore Print Works',
                 'phone': '+91 98260 55443',
                 'email': 'aarav@indoreprint.in',
-                'enquiry_type': 'cardflow',
+                'enquiry_type': 'officeflow',
                 'preferred_contact_method': 'whatsapp',
-                'subject': 'CardFlow Setup Quotation',
-                'message': 'Need multi-organization CardFlow for 3 print operators.',
-                'source_page': '/products/cardflow',
+                'subject': 'OfficeFlow Setup Quotation',
+                'message': 'Need multi-organization OfficeFlow for 3 print operators.',
+                'source_page': '/products/officeflow',
             },
             format='json',
         )
@@ -267,7 +267,7 @@ class CMSWorkflowAndSecurityTests(TestCase):
 
         products_res = self.anon_client.get('/api/v1/products/')
         self.assertEqual(products_res.status_code, status.HTTP_200_OK)
-        self.assertEqual({p['slug'] for p in products_res.data}, {'cardflow', 'vidyaflow', 'printflow', 'eazeflow'})
+        self.assertEqual({p['slug'] for p in products_res.data}, {'officeflow', 'formflow', 'printflow', 'eazeflow'})
 
         services_res = self.anon_client.get('/api/v1/services/')
         self.assertEqual(services_res.status_code, status.HTTP_200_OK)
@@ -286,10 +286,21 @@ class CMSWorkflowAndSecurityTests(TestCase):
         self.assertEqual(corel_res.data['license']['price'], 499)
         self.assertTrue(len(corel_res.data['workflow_steps']) >= 3)
 
-        cardflow_plans = self.anon_client.get('/api/v1/pricing/?product_slug=cardflow')
-        self.assertEqual(cardflow_plans.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(cardflow_plans.data), 3)
-        self.assertEqual(cardflow_plans.data[0]['description'], '')
+        officeflow_plans = self.anon_client.get('/api/v1/pricing/?product_slug=officeflow')
+        self.assertEqual(officeflow_plans.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(officeflow_plans.data), 3)
+        for slug, prices, limits, unit in [
+            ('officeflow', [99, 499, 999], [10, 100, 1000], 'people'),
+            ('formflow', [49, 149, 249], [100, 500, 1000], 'forms per day'),
+        ]:
+            plans = self.anon_client.get('/api/v1/pricing/', {'product_slug': slug}).data
+            self.assertEqual(len(plans), 3)
+            self.assertEqual(len(plans[0]['feature_list']), 6)
+            for plan, price, limit in zip(plans, prices, limits):
+                self.assertEqual(plan['price'], f'₹{price}')
+                self.assertEqual(plan['billing_period'], '/ month')
+                self.assertEqual(plan['description'], f'Up to {limit:,} {unit}')
+                self.assertEqual(plan['feature_list'], plans[0]['feature_list'])
 
         tool_plans = self.anon_client.get('/api/v1/pricing/?tool_slug=corelmate&scope=tool')
         self.assertEqual(tool_plans.status_code, status.HTTP_200_OK)
@@ -312,7 +323,7 @@ class CMSWorkflowAndSecurityTests(TestCase):
             '/tools/corelmate/',
             '/cookies/',
             '/refund-policy/',
-            '/products/cardflow/plans/starter/',
+            '/products/officeflow/plans/starter/',
             '/blog/eazeflow-offline-passport-kb-compression-guide/',
         ]:
             self.assertIn(expected, xml)

@@ -1,8 +1,13 @@
-Django>=5.0,<6.0
-djangorestframework>=3.14,<4.0
-django-cors-headers>=4.3.0
-psycopg2-binary>=2.9.9
-dj-database-url>=2.1.0
-python-dotenv>=1.0.0
-Pillow>=10.2.0
-gunicorn>=22.0,<24.0
+# Runtime versions for Python 3.12. Update together with the PostgreSQL test run.
+asgiref==3.13.0
+dj-database-url==3.1.2
+Django==5.2.20
+django-cors-headers==4.9.0
+djangorestframework==3.18.3
+gunicorn==23.0.0
+packaging==26.4
+pillow==13.0.0
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+sqlparse==0.6.1
+tzdata==2026.6

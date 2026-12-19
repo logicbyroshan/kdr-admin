@@ -89,37 +89,6 @@ class EnquiryCreateView(APIView):
 
     def _send_notifications(self, enquiry):
         try:
-            webhook_url = (getattr(settings, "KDR_MAIL_ENQUIRY_WEBHOOK", "") or "").strip()
-            webhook_secret = (getattr(settings, "KDR_MAIL_WEBHOOK_SECRET", "") or "").strip()
-            if webhook_url and webhook_secret:
-                import json
-                from urllib.request import Request, urlopen
-
-                payload = json.dumps({
-                    "id": enquiry.id,
-                    "full_name": enquiry.full_name,
-                    "email": enquiry.email,
-                    "phone": enquiry.phone,
-                    "company_name": enquiry.company_name,
-                    "enquiry_type": enquiry.enquiry_type,
-                    "enquiry_type_display": enquiry.get_enquiry_type_display(),
-                    "preferred_contact_method": enquiry.preferred_contact_method,
-                    "subject": enquiry.subject,
-                    "message": enquiry.message,
-                    "source_page": enquiry.source_page,
-                }).encode("utf-8")
-                req = Request(
-                    webhook_url,
-                    data=payload,
-                    headers={
-                        "Content-Type": "application/json",
-                        "X-KDR-Mail-Secret": webhook_secret,
-                    },
-                    method="POST",
-                )
-                with urlopen(req, timeout=3):
-                    return
-
             subject = f"[New KDR Lead #{enquiry.id}] {enquiry.get_enquiry_type_display()} - {enquiry.company_name or enquiry.full_name}"
             body = (
                 f"New enquiry received on KDR Softwares:\n\n"
@@ -151,9 +120,7 @@ class EnquiryCreateView(APIView):
                 message=body,
                 from_email=from_email,
                 recipient_list=[recipient],
-                fail_silently=True,
+                fail_silently=False,
             )
         except Exception:
-            logger.warning(
-                "Enquiry notification email dispatch skipped or unavailable."
-            )
+            logger.error("Notification failed for saved enquiry %s", enquiry.pk)

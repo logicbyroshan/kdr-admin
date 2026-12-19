@@ -183,7 +183,7 @@ export const SEOPage: React.FC = () => {
                 type="search"
                 value={routeSearch}
                 onChange={(e) => setRouteSearch(e.target.value)}
-                placeholder="Filter routes..."
+                aria-label="Filter routes" placeholder="Filter routes..."
                 className="w-full h-8 pl-8 pr-2.5 rounded-md border border-slate-200 text-xs bg-slate-50/70 focus:bg-white"
               />
             </div>
@@ -333,12 +333,13 @@ export const SEOPage: React.FC = () => {
                   />
                 </div>
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="block text-[11px] font-medium text-slate-700">
+                  <label htmlFor="seo-og-image" className="block text-xs font-semibold text-slate-700">
                     Social Preview / OG Image URL (1200×630)
                   </label>
                   <div className="flex flex-wrap gap-2 items-center">
                     <div className="flex-1 min-w-[200px]">
                       <KDRInput
+                        id="seo-og-image"
                         value={form.og_image_url || ''}
                         onChange={(e) => setForm((f) => ({ ...f, og_image_url: e.target.value }))}
                         className="font-mono"

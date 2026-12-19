@@ -360,8 +360,8 @@ interface CapabilityCatalogItem {
 }
 
 const PRODUCT_OPTIONS = [
-  { slug: 'cardflow', label: 'CardFlow' },
-  { slug: 'vidyaflow', label: 'VidyaFlow' },
+  { slug: 'officeflow', label: 'OfficeFlow' },
+  { slug: 'formflow', label: 'FormFlow' },
   { slug: 'printflow', label: 'PrintFlow' },
   { slug: 'eazeflow', label: 'EazeFlow' },
   { slug: 'web_services', label: 'KDR Web Services' },

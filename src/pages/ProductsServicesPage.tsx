@@ -370,7 +370,7 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
                   const name = e.target.value;
                   setForm((f) => ({ ...f, name, ...(slugLocked ? {} : { slug: slugify(name) }) }));
                 }}
-                placeholder="CardFlow Pro"
+                placeholder="OfficeFlow Pro"
               />
               <KDRInput
                 label="Slug"
@@ -381,7 +381,7 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
                   setSlugLocked(true);
                   setForm((f) => ({ ...f, slug: e.target.value }));
                 }}
-                placeholder="cardflow"
+                placeholder="officeflow"
               />
               <div className="sm:col-span-2">
                 <KDRInput
@@ -421,7 +421,7 @@ const ProductsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }
                 className="font-mono"
                 value={form.product_url || ''}
                 onChange={(e) => setForm((f) => ({ ...f, product_url: e.target.value }))}
-                placeholder="https://kdrsoftwares.in/products/cardflow/"
+                placeholder="https://kdrsoftwares.in/products/officeflow/"
               />
               <KDRInput
                 label="Accent Color"
@@ -1528,7 +1528,7 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
                   <div className="flex items-center justify-between gap-2">
                     <input
                       type="text"
-                      placeholder="Feature Title"
+                      aria-label="Feature Title" placeholder="Feature Title"
                       value={feat.title || ''}
                       onChange={(e) =>
                         setForm((f) => ({
@@ -1552,7 +1552,7 @@ const ToolsOverview: React.FC<{ tabStrip?: React.ReactNode }> = ({ tabStrip }) =
                   </div>
                   <textarea
                     rows={2}
-                    placeholder="Description..."
+                    aria-label="Description" placeholder="Description..."
                     value={feat.description || ''}
                     onChange={(e) =>
                       setForm((f) => ({

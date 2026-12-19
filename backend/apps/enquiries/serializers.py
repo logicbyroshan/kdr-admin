@@ -26,6 +26,7 @@ class EnquiryCreateSerializer(serializers.ModelSerializer):
             'website_url_hp',
         ]
         extra_kwargs = {
+            'email': {'required': False, 'allow_blank': True, 'default': ''},
             'company_name': {'required': False, 'allow_blank': True},
             'preferred_contact_method': {'required': False, 'allow_blank': True},
             'requirement_context': {'required': False, 'allow_blank': True},

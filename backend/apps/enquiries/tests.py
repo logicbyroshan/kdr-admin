@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
@@ -16,12 +18,12 @@ class EnquirySubmissionTests(APITestCase):
             'company_name': 'Bright School Indore',
             'phone': '+91 98260 11223',
             'email': 'principal@brightschool.example.in',
-            'enquiry_type': 'vidyaflow',
+            'enquiry_type': 'formflow',
             'preferred_contact_method': 'whatsapp',
             'requirement_context': '650 students',
-            'subject': 'VidyaFlow Demo Request',
+            'subject': 'FormFlow Demo Request',
             'message': 'Looking for school fee and attendance system demo.',
-            'source_page': '/products/vidyaflow',
+            'source_page': '/products/formflow',
             'utm_source': 'google',
             'utm_medium': 'organic',
             'engagement_score': 7,
@@ -30,9 +32,23 @@ class EnquirySubmissionTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertTrue(res.data['success'])
         lead = Enquiry.objects.get(id=res.data['id'])
-        self.assertEqual(lead.enquiry_type, 'vidyaflow')
-        self.assertEqual(lead.source_page, '/products/vidyaflow')
+        self.assertEqual(lead.enquiry_type, 'formflow')
+        self.assertEqual(lead.source_page, '/products/formflow')
         self.assertEqual(lead.engagement_score, 7)
+
+    @patch('apps.enquiries.views.send_mail', side_effect=OSError('Unavailable'))
+    def test_notification_failure_preserves_enquiry(self, send):
+        with self.assertLogs('apps.enquiries.views', level='ERROR') as log:
+            response = self.client.post(reverse('api-enquiries-create'), {
+                'full_name': 'Notification Test',
+                'email': 'contact@example.org',
+                'message': 'Please contact me about pricing.',
+                'subject': 'Pricing',
+            }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Enquiry.objects.filter(pk=response.data['id']).exists())
+        self.assertFalse(send.call_args.kwargs['fail_silently'])
+        self.assertNotIn('contact@example.org', log.output[0])
 
     def test_duplicate_submission_prevented(self):
         url = reverse('api-enquiries-create')
@@ -41,8 +57,8 @@ class EnquirySubmissionTests(APITestCase):
             'company_name': 'Indore Print Co',
             'phone': '+91 98260 99887',
             'email': 'agency@example.in',
-            'enquiry_type': 'cardflow',
-            'subject': 'CardFlow Quote',
+            'enquiry_type': 'officeflow',
+            'subject': 'OfficeFlow Quote',
             'message': 'Need quotation for 25 schools ID card season.',
         }
         res1 = self.client.post(url, payload, format='json')
@@ -115,3 +131,18 @@ class EnquirySubmissionTests(APITestCase):
         self.assertEqual(n2.status_code, status.HTTP_200_OK)
         self.assertTrue(n2.data.get('duplicate_prevented'))
         self.assertEqual(Enquiry.objects.filter(email='sub@agency.example.in').count(), 1)
+
+    def test_phone_only_and_missing_contact(self):
+        url = reverse('api-enquiries-create')
+        payload = dict(full_name='Phone Lead', subject='Demo', message='Request callback')
+        self.assertEqual(self.client.post(url, payload, format='json').status_code, 400)
+        payload.update(phone='9876543210', email='')
+        response = self.client.post(url, payload, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Enquiry.objects.get(pk=response.data['id']).email, '')
+
+    def test_catalogue_limit_does_not_block_panel_csrf(self):
+        import time
+        cache.set('throttle_anon_127.0.0.1', [time.time()] * 120, 60)
+        self.assertEqual(self.client.get('/api/v1/products/').status_code, 429)
+        self.assertEqual(self.client.get('/api/v1/panel/auth/csrf/').status_code, 200)

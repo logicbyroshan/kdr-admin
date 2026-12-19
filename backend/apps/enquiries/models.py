@@ -4,8 +4,8 @@ from django.db import models
 class Enquiry(models.Model):
     ENQUIRY_TYPES = [
         ('general', 'General Enquiry'),
-        ('cardflow', 'CardFlow — ID Card Data Software'),
-        ('vidyaflow', 'VidyaFlow — School Management System'),
+        ('officeflow', 'OfficeFlow — Office automation'),
+        ('formflow', 'FormFlow — Kiosk form filling'),
         ('printflow', 'PrintFlow — Design & Print Workflow'),
         ('eazeflow', 'EazeFlow — Productivity Utilities'),
         ('corelmate', 'CorelMate — CorelDRAW Automation'),
@@ -77,7 +77,11 @@ class Enquiry(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(fields=['-created_at', '-id'], name='lead_recent_idx'),
+            models.Index(fields=['phone', '-created_at'], name='lead_phone_recent_idx'),
+        ]
         verbose_name = "Contact Enquiry"
         verbose_name_plural = "Contact Enquiries"
 

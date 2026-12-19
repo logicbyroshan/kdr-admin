@@ -6,7 +6,7 @@ from .serializers import PricingPlanSerializer
 class PricingPlanListView(generics.ListAPIView):
     """
     Returns published pricing plans.
-    Can be filtered by product slug: ?product_slug=cardflow
+    Can be filtered by product slug: ?product_slug=officeflow
     """
     permission_classes = [permissions.AllowAny]
     serializer_class = PricingPlanSerializer

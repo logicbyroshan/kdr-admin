@@ -22,6 +22,18 @@ jobs:
   backend-ci:
     name: Backend Checks & Tests (Python 3.12)
     runs-on: ubuntu-22.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kdr_test
+          POSTGRES_DB: kdr_test
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kdr_test -d kdr_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -61,6 +73,8 @@ jobs:
           python manage.py makemigrations --check --dry-run
 
       - name: Run Automated Backend Test Suite
+        env:
+          DATABASE_URL: postgresql://kdr_test:ci-only@127.0.0.1:5432/kdr_test
         run: |
           cd backend
           python manage.py test -v 2

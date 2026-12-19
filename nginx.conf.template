@@ -1,6 +1,13 @@
+# The host TLS proxy must overwrite this header. Only publish on loopback.
+map $http_x_forwarded_proto $external_scheme {
+    default $scheme;
+    https https;
+}
+
 server {
     listen 80;
     server_name _;
+    server_tokens off;
 
     root /usr/share/nginx/html;
     index index.html;
@@ -37,7 +44,7 @@ server {
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $external_scheme;
     }
 
     location /media/ {
@@ -47,7 +54,7 @@ server {
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $external_scheme;
         expires 30d;
         add_header Cache-Control "public";
         add_header X-Robots-Tag "noindex, nofollow, noarchive" always;

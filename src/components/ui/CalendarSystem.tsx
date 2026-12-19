@@ -574,13 +574,13 @@ export const KDRCalendarView: React.FC<KDRCalendarViewProps> = ({
         <div className="flex items-center gap-3">
           <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => stepCursor(-1)} className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-50">
+            <button type="button" aria-label="Previous calendar period" onClick={() => stepCursor(-1)} className="p-2 rounded border border-slate-200 bg-white hover:bg-slate-50">
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button type="button" onClick={() => setCursorDate(new Date())} className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 font-medium">
               Today
             </button>
-            <button type="button" onClick={() => stepCursor(1)} className="p-1 rounded border border-slate-200 bg-white hover:bg-slate-50">
+            <button type="button" aria-label="Next calendar period" onClick={() => stepCursor(1)} className="p-2 rounded border border-slate-200 bg-white hover:bg-slate-50">
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>

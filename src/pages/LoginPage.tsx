@@ -144,7 +144,7 @@ export const LoginPage: React.FC = () => {
               </span>
             </h1>
             <p className="text-sm sm:text-base xl:text-[17px] text-white/85 leading-[1.6] font-normal max-w-[440px]">
-              Simplify operations across web publishing, product knowledge Q&amp;As, and enterprise business mail from one unified workspace.
+              Manage website content, track enquiries and review analytics for KDR Home.
             </p>
           </div>
 

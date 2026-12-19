@@ -1,19 +1,17 @@
 services:
-  backend:
-    build:
+  init:
+    build: &api_build
       context: ./backend
       dockerfile: Dockerfile
-    container_name: kdr-backend
-    restart: unless-stopped
-    ports:
-      - "${BACKEND_PORT:-8000}:8000"
-    environment:
+    command: ["/app/docker-entrypoint.sh", "init"]
+    healthcheck:
+      disable: true
+    environment: &api_env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env (min 32 chars)}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
       DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-True}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,host.docker.internal,kdrsoftwares.in,www.kdrsoftwares.in,api.kdrsoftwares.in,admin.kdrsoftwares.in,panel.kdrsoftwares.in}
       PANEL_PUBLIC_URL: ${PANEL_PUBLIC_URL:-https://admin.kdrsoftwares.in}
-      DJANGO_COOKIE_DOMAIN: ${DJANGO_COOKIE_DOMAIN:-}
       DATABASE_URL: ${DATABASE_URL:-}
       POSTGRES_DB: ${POSTGRES_DB:-kdr_db}
       POSTGRES_USER: ${POSTGRES_USER:-kdr_user}
@@ -31,17 +29,36 @@ services:
       EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
       EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
       EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-8}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-contact@kdrsoftwares.in}
+      COMPANY_NOTIFICATION_EMAIL: ${COMPANY_NOTIFICATION_EMAIL:-contact@kdrsoftwares.in}
       KDR_HOME_URL: ${KDR_HOME_URL:-https://kdrsoftwares.in}
-      KDR_MAIL_URL: ${KDR_MAIL_URL:-https://mail.kdrsoftwares.in}
-      KDR_MAIL_API_URL: ${KDR_MAIL_API_URL:-http://127.0.0.1:8001}
-      KDR_CRUST_URL: ${KDR_CRUST_URL:-https://crust.kdrsoftwares.in}
-      KDR_CRUST_API_URL: ${KDR_CRUST_API_URL:-http://127.0.0.1:8002}
     depends_on:
       db:
         condition: service_healthy
-    volumes:
+    volumes: &api_volumes
       - kdr_backend_media:/app/media
       - kdr_backend_static:/app/staticfiles
+
+  backend:
+    build: *api_build
+    container_name: kdr-backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    command: ["/app/docker-entrypoint.sh", "web"]
+    environment:
+      <<: *api_env
+      DB_CONN_MAX_AGE: ${DB_CONN_MAX_AGE:-60}
+      ADMIN_PASSWORD: ""
+    volumes: *api_volumes
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    networks:
+      default: {}
+      public_api:
+        aliases: [base-api]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/')"]
       interval: 30s
@@ -63,7 +80,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-5189}:80"
+      - "127.0.0.1:${FRONTEND_PORT:-5189}:80"
     environment:
       API_UPSTREAM: http://backend:8000
     healthcheck:
@@ -93,3 +110,7 @@ volumes:
   kdr_backend_media:
   kdr_backend_static:
   kdr_postgres_data:
+
+networks:
+  public_api:
+    name: kdr_public_api

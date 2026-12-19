@@ -267,7 +267,7 @@ class SEOConfiguration(models.Model):
     route_path = models.CharField(
         max_length=255,
         unique=True,
-        help_text='Canonical path starting with / (e.g. /, /products/cardflow, /services/web-development)',
+        help_text='Canonical path starting with / (e.g. /, /products/officeflow, /services/web-development)',
     )
     page_label = models.CharField(max_length=150)
     is_protected_route = models.BooleanField(default=False)

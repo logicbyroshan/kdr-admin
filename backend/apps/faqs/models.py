@@ -8,8 +8,8 @@ class FAQ(models.Model):
         ('services', 'Services'),
         ('tools', 'Tools & Utilities'),
         ('support', 'Support & Maintenance'),
-        ('cardflow', 'CardFlow'),
-        ('vidyaflow', 'VidyaFlow'),
+        ('officeflow', 'OfficeFlow'),
+        ('formflow', 'FormFlow'),
     ]
 
     question = models.CharField(max_length=255)

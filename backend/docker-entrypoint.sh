@@ -1,6 +1,12 @@
 #!/bin/sh
 set -eu
 
+run_web() {
+    exec gunicorn kdr_backend.wsgi:application --bind 0.0.0.0:8000 --workers "${GUNICORN_WORKERS:-3}" --timeout "${GUNICORN_TIMEOUT:-120}"
+}
+
+if [ "${1:-}" = "web" ]; then run_web; fi
+
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
@@ -33,4 +39,5 @@ print('yes' if Product.objects.count() == 0 else 'no')
   fi
 fi
 
-exec gunicorn kdr_backend.wsgi:application --bind 0.0.0.0:8000 --workers "${GUNICORN_WORKERS:-3}" --timeout "${GUNICORN_TIMEOUT:-120}"
+if [ "${1:-}" = "init" ]; then exit 0; fi
+run_web

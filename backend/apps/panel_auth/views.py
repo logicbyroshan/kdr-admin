@@ -49,7 +49,14 @@ class PanelLoginRateThrottle(AnonRateThrottle):
     rate = '10/minute'
 
 
+class PanelCsrfThrottle(AnonRateThrottle):
+    # Public catalogue traffic must not exhaust panel login prerequisites.
+    scope = 'panel_csrf'
+    rate = '60/minute'
+
+
 class CsrfCookieView(APIView):
+    throttle_classes = [PanelCsrfThrottle]
     permission_classes = [permissions.AllowAny]
 
     @method_decorator(ensure_csrf_cookie)

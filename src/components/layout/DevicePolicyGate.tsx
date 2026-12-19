@@ -8,6 +8,19 @@ import { PUBLIC_SITE_URL } from '../../api/client';
  * Backend APIs independently enforce full authentication and RBAC authorization.
  */
 export const DevicePolicyGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Avoid starting hidden sessions on phones. Keep mounted forms intact on resize.
+  const [opened, setOpened] = React.useState(() => window.matchMedia('(min-width: 768px)').matches);
+  React.useEffect(() => {
+    if (opened) return;
+    const viewport = window.matchMedia('(min-width: 768px)');
+    const openWhenReady = () => {
+      if (viewport.matches) setOpened(true);
+    };
+    viewport.addEventListener('change', openWhenReady);
+    openWhenReady();
+    return () => viewport.removeEventListener('change', openWhenReady);
+  }, [opened]);
+
   return (
     <>
       <div className="md:hidden min-h-[100dvh] bg-black flex items-center justify-center p-6">
@@ -24,13 +37,13 @@ export const DevicePolicyGate: React.FC<{ children: React.ReactNode }> = ({ chil
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#38BDF8]">
               <ShieldCheck className="w-3.5 h-3.5 text-[#38BDF8]" />
-              KDR Softwares Panel
+              KDR Base
             </span>
             <h1 className="text-lg font-semibold text-white">
-              Admin panel is available on desktop and tablet devices.
+              Use KDR Base on a desktop or tablet.
             </h1>
             <p className="text-xs text-slate-400 leading-relaxed">
-              CMS publishing, SEO previews, media workflows, and lead management require a tablet or desktop display (768px minimum width).
+              Publishing, SEO previews and lead management require a screen at least 768 pixels wide.
             </p>
           </div>
 
@@ -50,7 +63,7 @@ export const DevicePolicyGate: React.FC<{ children: React.ReactNode }> = ({ chil
       </div>
 
       <div className="hidden md:flex md:flex-col min-h-screen lg:h-full lg:min-h-0 lg:overflow-hidden">
-        {children}
+        {opened && children}
       </div>
     </>
   );

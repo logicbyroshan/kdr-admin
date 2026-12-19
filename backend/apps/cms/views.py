@@ -1512,9 +1512,9 @@ class PublicSitemapXmlView(APIView):
             {'loc': f'{base}/about/', 'lastmod': today_str, 'priority': '0.80', 'changefreq': 'monthly'},
             {'loc': f'{base}/careers/', 'lastmod': today_str, 'priority': '0.70', 'changefreq': 'monthly'},
             {'loc': f'{base}/products/', 'lastmod': today_str, 'priority': '0.95', 'changefreq': 'weekly'},
-            {'loc': f'{base}/products/cardflow/plans/starter/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
-            {'loc': f'{base}/products/cardflow/plans/growth/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
-            {'loc': f'{base}/products/cardflow/plans/pro/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
+            {'loc': f'{base}/products/officeflow/plans/starter/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
+            {'loc': f'{base}/products/officeflow/plans/growth/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
+            {'loc': f'{base}/products/officeflow/plans/pro/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'monthly'},
             {'loc': f'{base}/services/', 'lastmod': today_str, 'priority': '0.95', 'changefreq': 'weekly'},
             {'loc': f'{base}/tools/', 'lastmod': today_str, 'priority': '0.90', 'changefreq': 'weekly'},
             {'loc': f'{base}/blog/', 'lastmod': today_str, 'priority': '0.85', 'changefreq': 'weekly'},
@@ -1529,7 +1529,7 @@ class PublicSitemapXmlView(APIView):
             urls.append({
                 'loc': f'{base}{_canonical_route(f"/products/{p.slug}")}',
                 'lastmod': p.updated_at.strftime('%Y-%m-%d'),
-                'priority': '0.95' if p.slug in ('cardflow', 'vidyaflow') else '0.90',
+                'priority': '0.95' if p.slug in ('officeflow', 'formflow') else '0.90',
                 'changefreq': 'weekly',
             })
 

@@ -312,7 +312,7 @@ export const PagesModulePage: React.FC = () => {
                     type="search"
                     value={pageSearch}
                     onChange={(e) => setPageSearch(e.target.value)}
-                    placeholder="Filter pages..."
+                    aria-label="Filter pages" placeholder="Filter pages..."
                     className="w-full h-8 pl-8 pr-2.5 rounded-md border border-slate-200 text-xs bg-white focus:border-[#0062E3] focus:outline-none"
                   />
                 </div>
@@ -580,7 +580,7 @@ export const PagesModulePage: React.FC = () => {
                           </div>
                           <input
                             type="text"
-                            placeholder="Section Heading"
+                            aria-label="Section Heading" placeholder="Section Heading"
                             value={sec.heading || ''}
                             onChange={(e) =>
                               setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, heading: e.target.value } : s)))
@@ -589,7 +589,7 @@ export const PagesModulePage: React.FC = () => {
                           />
                           <textarea
                             rows={3}
-                            placeholder="Section body content..."
+                            aria-label="Section body content" placeholder="Section body content..."
                             value={sec.body || ''}
                             onChange={(e) =>
                               setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, body: e.target.value } : s)))
@@ -599,7 +599,7 @@ export const PagesModulePage: React.FC = () => {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input
                               type="text"
-                              placeholder="Optional Section CTA Label"
+                              aria-label="Optional Section CTA Label" placeholder="Optional Section CTA Label"
                               value={sec.cta_label || ''}
                               onChange={(e) =>
                                 setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, cta_label: e.target.value } : s)))
@@ -608,7 +608,7 @@ export const PagesModulePage: React.FC = () => {
                             />
                             <input
                               type="text"
-                              placeholder="Optional Section CTA URL (e.g. /contact)"
+                              aria-label="Optional Section CTA URL" placeholder="Optional Section CTA URL (e.g. /contact)"
                               value={sec.cta_url || ''}
                               onChange={(e) =>
                                 setSections((prev) => prev.map((s, i) => (i === idx ? { ...s, cta_url: e.target.value } : s)))

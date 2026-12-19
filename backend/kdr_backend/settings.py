@@ -99,6 +99,8 @@ WSGI_APPLICATION = "kdr_backend.wsgi.application"
 
 # Database Setup: Supports PostgreSQL natively via DATABASE_URL or environment variables,
 # with seamless development SQLite fallback.
+# Persistent connections are only appropriate with a bounded worker pool.
+DB_CONN_MAX_AGE = 0 if DEBUG else int(os.environ.get("DB_CONN_MAX_AGE", "0"))
 DATABASE_URL = os.environ.get("DATABASE_URL")
 POSTGRES_DB = os.environ.get("POSTGRES_DB")
 
@@ -108,7 +110,7 @@ if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.config(
             default=DATABASE_URL,
-            conn_max_age=600,
+            conn_max_age=DB_CONN_MAX_AGE,
             conn_health_checks=True,
         )
     }
@@ -121,6 +123,8 @@ elif POSTGRES_DB:
             "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
             "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
             "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            "CONN_MAX_AGE": DB_CONN_MAX_AGE,
+            "CONN_HEALTH_CHECKS": True,
         }
     }
 else:
@@ -243,16 +247,11 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_AGE = 28800
-SESSION_COOKIE_DOMAIN = os.environ.get("DJANGO_COOKIE_DOMAIN") or None
-CSRF_COOKIE_DOMAIN = os.environ.get("DJANGO_COOKIE_DOMAIN") or None
+SESSION_COOKIE_DOMAIN = None
+CSRF_COOKIE_DOMAIN = None
 PANEL_PUBLIC_URL = os.environ.get("PANEL_PUBLIC_URL", "https://admin.kdrsoftwares.in")
 
-# Optional KDR Ecosystem Service URLs (decoupled today; ready for future cross-app integration)
 KDR_HOME_URL = os.environ.get("KDR_HOME_URL", "https://kdrsoftwares.in")
-KDR_MAIL_URL = os.environ.get("KDR_MAIL_URL", "https://mail.kdrsoftwares.in")
-KDR_MAIL_API_URL = os.environ.get("KDR_MAIL_API_URL", "http://127.0.0.1:8001")
-KDR_CRUST_URL = os.environ.get("KDR_CRUST_URL", "https://crust.kdrsoftwares.in")
-KDR_CRUST_API_URL = os.environ.get("KDR_CRUST_API_URL", "http://127.0.0.1:8002")
 
 # Email Configuration (SMTP)
 EMAIL_BACKEND = os.environ.get(
@@ -263,6 +262,7 @@ EMAIL_BACKEND = os.environ.get(
 )
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "8"))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("true", "1")
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")

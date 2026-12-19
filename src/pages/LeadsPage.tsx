@@ -209,7 +209,7 @@ export const LeadsPage: React.FC = () => {
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search name, organization, email, phone..."
+                aria-label="Search name, organization, email, phone" placeholder="Search name, organization, email, phone..."
                 className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 bg-slate-50/80 focus:bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0062E3] focus:ring-2 focus:ring-blue-100"
               />
               {q && (

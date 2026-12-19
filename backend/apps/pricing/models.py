@@ -31,7 +31,7 @@ class PricingPlan(models.Model):
         blank=True,
         help_text="Target offering scope (product, tool, or service)."
     )
-    name = models.CharField(max_length=120, help_text="e.g. CardFlow Production Tier, Custom Project Assessment")
+    name = models.CharField(max_length=120, help_text="e.g. OfficeFlow Production Tier, Custom Project Assessment")
     price = models.CharField(max_length=80, help_text="e.g. ₹9,999 or By Quotation or Flexible Milestone")
     billing_period = models.CharField(max_length=80, default="per project / milestone", help_text="e.g. per production cycle, annually, milestone-based")
     description = models.TextField(blank=True, default='', help_text="Who this tier or pricing scope is designed for")
@@ -49,6 +49,12 @@ class PricingPlan(models.Model):
 
     class Meta:
         ordering = ['display_order', 'id']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(product__isnull=True) | models.Q(tool__isnull=True),
+                name='pricing_single_target',
+            ),
+        ]
         verbose_name = "Pricing Plan"
         verbose_name_plural = "Pricing Plans"
 

@@ -64,8 +64,8 @@ if settings.DEBUG:
 else:
     urlpatterns += [
         re_path(
-            r'^media/cms/(?P<path>.*)$',
+            r'^media/(?P<path>(?:cms|clients|products|services|portfolio|tools|testimonials)/.+)$',
             serve,
-            {'document_root': settings.MEDIA_ROOT / 'cms'},
+            {'document_root': settings.MEDIA_ROOT},
         ),
     ]

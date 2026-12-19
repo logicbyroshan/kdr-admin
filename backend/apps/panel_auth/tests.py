@@ -146,7 +146,7 @@ class PanelAuthAndRBACTests(TestCase):
             email='lead@example.com',
             phone='+91 9876543210',
             subject='Test Lead',
-            message='Interested in CardFlow',
+            message='Interested in OfficeFlow',
         )
 
         # Sales manager CAN access leads & export CSV, CANNOT edit pages or manage users

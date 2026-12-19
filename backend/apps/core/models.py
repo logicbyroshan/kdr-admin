@@ -9,7 +9,7 @@ class SiteSettings(models.Model):
         default="We turn complex operations into powerful digital solutions."
     )
     hero_subheadline = models.TextField(
-        default="From innovative software products like CardFlow to custom-built enterprise systems, we help businesses simplify operations, eliminate bottlenecks and scale with confidence."
+        default="From innovative software products like OfficeFlow to custom-built enterprise systems, we help businesses simplify operations, eliminate bottlenecks and scale with confidence."
     )
     hero_video_url = models.CharField(
         max_length=500,
@@ -37,7 +37,7 @@ class SiteSettings(models.Model):
         default="KDR Softwares — Software Products & Custom Technology Solutions"
     )
     meta_description = models.TextField(
-        default="KDR Softwares builds practical software products like CardFlow and provides high-performance custom software, web, mobile, and AI solutions for businesses."
+        default="KDR Softwares builds practical software products like OfficeFlow and provides high-performance custom software, web, mobile, and AI solutions for businesses."
     )
     draft_payload = models.JSONField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -88,7 +88,7 @@ class TrustedClient(models.Model):
     summary = models.TextField(help_text="Concise description of the client deployment or capability")
     image = models.ImageField(upload_to='clients/', blank=True, null=True, help_text="Thumbnail image or logo")
     image_url = models.CharField(max_length=500, blank=True, help_text="Optional external image or fallback asset URL")
-    link_url = models.CharField(max_length=255, default="/products/cardflow", help_text="Target URL or page link")
+    link_url = models.CharField(max_length=255, default="/products/officeflow", help_text="Target URL or page link")
     display_order = models.PositiveIntegerField(default=0)
     is_published = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

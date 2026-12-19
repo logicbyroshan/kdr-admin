@@ -201,7 +201,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                       excerpt: '',
                       draft_html: '<h2>Overview</h2><p>Write guide details here.</p>',
                       tags_csv: '',
-                      related_product_slug: 'cardflow',
+                      related_product_slug: 'officeflow',
                       seo_title: '',
                       seo_description: '',
                       keywords: '',
@@ -241,7 +241,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                     excerpt: '',
                     draft_html: '<h2>Overview</h2><p>Write guide details here.</p>',
                     tags_csv: '',
-                    related_product_slug: 'cardflow',
+                    related_product_slug: 'officeflow',
                     seo_title: '',
                     seo_description: '',
                     keywords: '',
@@ -439,7 +439,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 className="font-mono"
                 value={form.og_image_url || ''}
                 onChange={(e) => setForm((f) => ({ ...f, og_image_url: e.target.value }))}
-                placeholder="https://kdrsoftwares.in/og-cardflow.png"
+                placeholder="https://kdrsoftwares.in/og-officeflow.png"
               />
               <KDRSelect
                 label="Related Product / Service / Tool"
@@ -448,8 +448,8 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               >
                 <option value="">General / None</option>
                 <optgroup label="Products">
-                  <option value="cardflow">CardFlow</option>
-                  <option value="vidyaflow">VidyaFlow</option>
+                  <option value="officeflow">OfficeFlow</option>
+                  <option value="formflow">FormFlow</option>
                   <option value="printflow">PrintFlow</option>
                   <option value="eazeflow">EazeFlow</option>
                 </optgroup>
@@ -489,7 +489,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-700">Article Content (Sanitized HTML)</label>
+                <label htmlFor="article-html" className="text-xs font-semibold text-slate-700">Article Content (Sanitized HTML)</label>
                 <div className="flex items-center gap-1">
                   <PanelButton
                     type="button"
@@ -525,7 +525,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                     type="button"
                     variant="outline"
                     size="xs"
-                    onClick={() => insertTag('<a href="/products/cardflow">Explore CardFlow</a>')}
+                    onClick={() => insertTag('<a href="/products/officeflow">Explore OfficeFlow</a>')}
                     title="Internal Link"
                     aria-label="Insert internal link"
                   >
@@ -534,6 +534,7 @@ export const BlogPage: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 </div>
               </div>
               <textarea
+                id="article-html"
                 ref={editorRef}
                 rows={9}
                 value={form.draft_html || ''}

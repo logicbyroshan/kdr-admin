@@ -149,7 +149,7 @@ export const NavigationPage: React.FC = () => {
                 </div>
                 <div className="sm:col-span-5">
                   <KDRInput
-                    placeholder="/products/cardflow or https://..."
+                    placeholder="/products/officeflow or https://..."
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     className="font-mono"
