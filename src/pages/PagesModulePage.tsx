@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, FileText, Plus, RotateCcw, Save, Search, Shield, Trash2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowDown, ArrowUp, Check, Copy, Eye, EyeOff, FileText, FolderKanban, Package, Plus, RotateCcw, Save, Search, Shield, Trash2, Wrench } from 'lucide-react';
 import { panelApi, PUBLIC_SITE_URL } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ShowcaseCollectionsPanel } from '../components/cms/SectionCommerceBlocks';
@@ -43,17 +43,28 @@ function slugifyTitle(val: string): string {
     .replace(/^-|-$/g, '');
 }
 
+// Slugs managed in dedicated modules (Homepage & Hero, Products, Tools, Services, Blog, Portfolio)
+// so they do not clutter or get counted inside editorial/legal Site Pages.
+const DEDICATED_MODULE_SLUGS = new Set([
+  'home',
+  'products',
+  'tools',
+  'services',
+  'blog',
+  'portfolio',
+]);
+
 export const PagesModulePage: React.FC = () => {
   const { can } = useAuth();
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = (searchParams.get('tab') || 'pages') as PagesHubTab;
-  const activeTab: PagesHubTab = ['pages', 'homepage', 'blog', 'showcase'].includes(rawTab)
+  const rawTab = (searchParams.get('tab') || 'homepage') as PagesHubTab;
+  const activeTab: PagesHubTab = ['homepage', 'pages', 'blog', 'showcase'].includes(rawTab)
     ? rawTab
-    : 'pages';
+    : 'homepage';
 
   const setActiveTab = (tab: PagesHubTab) => {
-    setSearchParams(tab === 'pages' ? {} : { tab }, { replace: true });
+    setSearchParams(tab === 'homepage' ? {} : { tab }, { replace: true });
   };
 
   const [selected, setSelected] = useState<PageRecord | null>(null);
@@ -75,9 +86,17 @@ export const PagesModulePage: React.FC = () => {
     queryFn: async () => (await panelApi.get<PageRecord[]>('/pages/')).data,
   });
 
-  // Keep tool-* pages scoped cleanly under the Tools module
+  // Exclude Products, Tools, Services, Homepage, Blog & Portfolio routes —
+  // each has its own dedicated editor (for pricing, features, FAQs, Hero, etc.)
   const pages = useMemo(
-    () => allPages.filter((p) => !p.slug.startsWith('tool-')),
+    () =>
+      allPages.filter(
+        (p) =>
+          !DEDICATED_MODULE_SLUGS.has(p.slug) &&
+          !p.slug.startsWith('tool-') &&
+          !p.slug.startsWith('product-') &&
+          !p.slug.startsWith('service-')
+      ),
     [allPages]
   );
 
@@ -235,8 +254,8 @@ export const PagesModulePage: React.FC = () => {
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
+            { key: 'homepage', label: 'Homepage & Hero' },
             { key: 'pages', label: `Site Pages (${pages.length})` },
-            { key: 'homepage', label: 'Homepage Sections' },
             { key: 'blog', label: 'Blog & Articles' },
             { key: 'showcase', label: 'Portfolio, Stats & Clients' },
           ].map((t) => (
@@ -354,6 +373,31 @@ export const PagesModulePage: React.FC = () => {
                     </button>
                   ))
                 )}
+              </div>
+              <div className="p-3 border-t border-slate-100 bg-slate-50/70 shrink-0 space-y-1.5">
+                <p className="text-[11px] font-medium text-slate-500">
+                  Dedicated Catalog Editors (Features & Pricing)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <Link
+                    to="/products"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white hover:border-[#0062E3] hover:text-[#0062E3] text-[11px] font-medium text-slate-700 transition-colors"
+                  >
+                    <Package className="w-3 h-3" /> Products
+                  </Link>
+                  <Link
+                    to="/tools"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white hover:border-[#0062E3] hover:text-[#0062E3] text-[11px] font-medium text-slate-700 transition-colors"
+                  >
+                    <Wrench className="w-3 h-3" /> Tools
+                  </Link>
+                  <Link
+                    to="/services"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white hover:border-[#0062E3] hover:text-[#0062E3] text-[11px] font-medium text-slate-700 transition-colors"
+                  >
+                    <FolderKanban className="w-3 h-3" /> Services
+                  </Link>
+                </div>
               </div>
             </PanelCard>
 
